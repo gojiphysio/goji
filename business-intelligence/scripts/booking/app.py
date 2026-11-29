@@ -492,11 +492,14 @@ def availability_summary():
 # --max-instances=1. A cold start resets the counts, which only errs lenient.
 # Per contact only, not per IP: Singapore mobile carriers put many customers
 # behind one IP, and Turnstile (below) is what stops scripts (2026-11-13).
-BOOKINGS_PER_CONTACT_DAY = int(os.environ.get("BOOKINGS_PER_CONTACT_DAY", "2"))
+# 10, not 2: patients book a whole course at once (2026-11-29). The cap still
+# bounds slot hoarding, mail to a typed-in address, and the window when
+# Turnstile fails open. WhatsApp bookings count toward it but are not capped.
+BOOKINGS_PER_CONTACT_DAY = int(os.environ.get("BOOKINGS_PER_CONTACT_DAY", "10"))
 _hits: dict[str, list[float]] = {}
 _hits_lock = threading.Lock()
-RATE_LIMITED_MSG = ("We've already received several bookings from you. "
-                    "Please message us on WhatsApp and we'll help you book.")
+RATE_LIMITED_MSG = ("Your earlier bookings are confirmed. To book more "
+                    "sessions, message us on WhatsApp and we'll help you.")
 
 
 def _client_ip() -> str:
@@ -894,11 +897,8 @@ def internal_book():
         if not dry_run:
             _track_async(stage, sid, service, INTERNAL_BOOK_UA, None, detail=detail)
 
-    if _over_limit(draft):
-        log.warning("whatsapp booking rate-limited")
-        _track("book_error", "whatsapp_rate_limited")
-        return jsonify({"ok": False, "error": RATE_LIMITED_MSG,
-                        "code": "rate_limited"}), 429
+    # No contact cap here: the token gates this route, and the website's
+    # rate-limit message sends patients to WhatsApp to book more.
     try:
         pid = str(draft.get("patient_id") or "").strip()
         if pid and (len(pid) > 64 or not pid.replace("-", "").isalnum()):
