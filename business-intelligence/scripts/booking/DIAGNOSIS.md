@@ -106,6 +106,18 @@ outage. `plato.py` now refuses to cache anything that is not a dict with
 `calendars`, and serves the last known-good copy when a refresh fails. Covered by
 `test_plato_client.py`.
 
+### A repeating Plato entry blocks only its first occurrence
+
+Plato sends a repeating entry (the fortnightly `-all-` "Clinical Meeting" and
+"Team Learning") as **one row** that still carries the first occurrence's
+starttime, plus a `recur` rule (`freq` 2 = weekly, `interval`, `days`, `until`,
+`ex`). It returns that row for any range an occurrence falls in. Until
+2026-11-29 we read only the starttime, so every later occurrence was bookable.
+`plato._expand_recurring` now turns the row into one row per occurrence on
+every fetch path. A rule it can't read logs `unreadable recur rule`; a
+single-day read (the booking re-check) still places it, since Plato only
+returns a series for a day it falls on.
+
 ### `--max-instances=1` is load-bearing
 
 The per-clinician booking locks and the rate limiter are both in-process. Raising
