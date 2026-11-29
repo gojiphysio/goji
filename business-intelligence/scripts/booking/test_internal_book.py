@@ -185,29 +185,29 @@ def test_stages_used_are_valid():
 
 # ---- rate limit -------------------------------------------------------------
 
-def test_daily_contact_limit_applies(client):
-    assert _ibook(client).status_code == 200
-    assert _ibook(client).status_code == 200
-    r = _ibook(client)
+def test_whatsapp_is_not_capped(client):
+    """The website's rate-limit message sends patients here, so this route
+    must keep booking past the website's daily cap."""
+    for _ in range(app_mod.BOOKINGS_PER_CONTACT_DAY + 2):
+        assert _ibook(client).status_code == 200
+    assert _ibook(client, dry_run=True).status_code == 200
+
+
+def test_whatsapp_bookings_count_toward_the_website_cap(client):
+    web = {k: v for k, v in WA_DRAFT.items() if k not in ("source", "dry_run")}
+    for _ in range(app_mod.BOOKINGS_PER_CONTACT_DAY):
+        assert _ibook(client).status_code == 200
+    r = client.post("/api/book", json={**web, "email": "jane@example.com"},
+                    headers={"X-Forwarded-For": "1.2.3.4"})
     assert r.status_code == 429 and r.get_json()["code"] == "rate_limited"
-    assert len(client.calls["booked"]) == 2
-    # A dry run is checked against the limit too (it predicts the real answer).
-    assert _ibook(client, dry_run=True).status_code == 429
 
 
 def test_dry_runs_do_not_count_toward_the_limit(client):
-    for _ in range(5):
+    for _ in range(app_mod.BOOKINGS_PER_CONTACT_DAY + 2):
         assert _ibook(client, dry_run=True).status_code == 200
-    assert _ibook(client).status_code == 200
-
-
-def test_limit_is_shared_with_the_website(client):
-    """Same phone, one booking from each channel: the third is refused."""
     web = {k: v for k, v in WA_DRAFT.items() if k not in ("source", "dry_run")}
     assert client.post("/api/book", json={**web, "email": "jane@example.com"},
                        headers={"X-Forwarded-For": "1.2.3.4"}).status_code == 200
-    assert _ibook(client).status_code == 200
-    assert _ibook(client).status_code == 429
 
 
 # ---- booking-confirmed callback ---------------------------------------------
