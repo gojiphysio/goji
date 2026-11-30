@@ -208,6 +208,7 @@ def order_from_session(sess: dict) -> dict:
         "email": (cust.get("email") or "").strip().lower(),
         "phone": local_phone(cust.get("phone")),
         "attendee": fields.get("attendee") or fields.get("recipient") or "",
+        "delivery": (fields.get("delivery") or "").strip(),
         "items": items,
     }
 
@@ -227,6 +228,8 @@ def invoice_payload(order: dict, patient_id: str) -> tuple[dict, list[dict], dic
     notes = f"Website shop order {order['session_id']}{tag}"
     if order["attendee"]:
         notes += f". Attending/recipient: {order['attendee']}"
+    if order.get("delivery"):
+        notes += f". DELIVER TO: {order['delivery']}"
     body = {
         "patient_id": patient_id,
         "date": datetime.now(SGT).strftime("%Y-%m-%d"),
@@ -309,6 +312,11 @@ def _check_doctor(plato, invoice_id: str, want: str) -> None:
                         "plato_doctor")
 
 
+# Items we'll deliver if the buyer gives an address (else collected at the clinic).
+DELIVERABLE = {"gift-box-postpartum"}
+DELIVERY_LABEL = "Home delivery address (blank = collect in clinic)"
+
+
 def checkout_params(cart: list[dict], prices: dict[str, dict], origin: str,
                     client_ref: str | None = None) -> list[tuple[str, str]]:
     """Stripe Checkout Session form params for a cart of {key, qty[, amount]}.
@@ -355,6 +363,8 @@ def checkout_params(cart: list[dict], prices: dict[str, dict], origin: str,
         kinds.add("voucher" if not p["price"] else ("package" if key.startswith(("pp-", "cpsc-")) else "merch"))
     # Up to 3 custom fields; only ask what the front desk needs for Plato.
     fields = []
+    if any(str(line.get("key") or "") in DELIVERABLE for line in cart):
+        fields.append(("delivery", DELIVERY_LABEL, "true"))
     if "package" in kinds:
         fields.append(("attendee", "Your name", "false"))
     if "voucher" in kinds:

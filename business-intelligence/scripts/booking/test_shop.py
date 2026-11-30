@@ -194,6 +194,22 @@ def test_cart_uses_stripe_prices_not_browser_amounts():
     assert params["custom_fields[0][key]"] == "attendee" and params["client_reference_id"] == "visitor_1"
 
 
+def test_cart_gift_box_asks_optional_delivery_address():
+    prices = {**PRICES, "gift-box-postpartum": {"price": "price_box", "amount": 19900, "product": "p_box", "name": "Box"}}
+    params = _p(shop.checkout_params([{"key": "gift-box-postpartum", "qty": 1}], prices, "https://x"))
+    assert params["custom_fields[0][key]"] == "delivery" and params["custom_fields[0][optional]"] == "true"
+    socks = _p(shop.checkout_params([{"key": "socks-girl-grip", "qty": 1}], PRICES, "https://x"))
+    assert "custom_fields[0][key]" not in socks
+
+
+def test_delivery_address_goes_on_invoice_notes():
+    order = {"session_id": "cs_1", "livemode": True, "attendee": "", "delivery": "1 Lentor Ave, S123456",
+             "total": 199.0, "payment_intent": "pi_1",
+             "items": [{"name": "Box", "qty": 1, "amount": 199.0, "plato_item": None, "key": "gift-box-postpartum"}]}
+    body, _, _ = shop.invoice_payload(order, "pat_1")
+    assert "DELIVER TO: 1 Lentor Ave, S123456" in body["notes"]
+
+
 def test_cart_voucher_amount_bounded():
     params = _p(shop.checkout_params([{"key": "gift-voucher", "qty": 1, "amount": 150}], PRICES, "https://x"))
     assert params["line_items[0][price_data][unit_amount]"] == "15000"

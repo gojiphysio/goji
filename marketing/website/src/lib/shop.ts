@@ -85,17 +85,18 @@ export interface ShopCollection {
 }
 
 /**
- * A seasonal item shown above the collections, as one large product block.
+ * A featured item shown above the collections, as one large product block.
  * Set SEASONAL to undefined when the season ends. Its key must exist in
  * catalog.json (and so in Stripe) before checkout can price it.
  */
 export interface ShopFeature {
   id: string;
   key: string;
-  kicker: string;
   title: string;
   lead: string;
   blurb: string;
+  /** "What's included" list. */
+  included?: string[];
   price: string;
   detail?: string;
   status: ShopStatus;
@@ -105,13 +106,18 @@ export interface ShopFeature {
 export const SEASONAL: ShopFeature | undefined = {
   id: "christmas",
   key: "gift-box-postpartum",
-  kicker: "Christmas gift",
   title: "Post-partum gift box",
-  lead: "A Christmas box for a new mum, from all of us at Goji.",
+  lead: "For a new mum, with a little something for the baby.",
   blurb:
-    "A first Christmas with a newborn is mostly holding, rocking and very little sleep. This box is for the mum doing all of it. There's a soft PlayYard sleepsuit for the baby and a bottle of roots² post partum blend (60 capsules). There's a Goji massage ball for the shoulders that do all the carrying. And a pair of Goji Girl grip socks, for whenever she's ready to get back on the mat. We pack each box by hand at the clinic. Collect it from us and it's ready to give.",
-  price: "$189",
-  detail: "One box, collect at the clinic",
+    "The first months with a newborn are a lot of holding, a lot of rocking and not much sleep. This box is for the mum who's doing all of it. We pack each one by hand.",
+  included: [
+    "PlayYard sleepsuit for the baby",
+    "roots² post partum blend, 60 capsules",
+    "Goji massage ball, for the shoulders doing all the carrying",
+    "Goji Girl grip socks, for when she's back on the mat",
+  ],
+  price: "$199",
+  detail: "Collect in clinic or home delivery",
   status: "buy",
   photo: {
     src: "/photos/shop/gift-box-postpartum.webp",

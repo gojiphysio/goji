@@ -144,10 +144,11 @@
     {
       "key": "gift-box-postpartum",
       "name": "Goji post-partum gift box",
-      "description": "A Christmas gift box for a new mum: a PlayYard sleepsuit, roots² post partum blend (60 capsules), a Goji massage ball and Goji Girl grip socks. Packed by hand; collect at Goji, Lentor.",
+      "description": "A gift box for a new mum: a PlayYard sleepsuit, roots² post partum blend (60 capsules), a Goji massage ball and Goji Girl grip socks. Collect in clinic or home delivery.",
       "kind": "merch",
-      "amount": 18900,
-      "inferred": true
+      "amount": 19900,
+      "inferred": true,
+      "delivery": true
     }
   ]
 }

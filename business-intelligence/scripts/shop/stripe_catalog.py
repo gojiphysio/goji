@@ -54,6 +54,8 @@ CUSTOM_FIELDS = {
     "voucher": [{"key": "recipient", "label": "Recipient's name", "optional": True}],
     "merch": [],
 }
+# Items with "delivery": true ask for an optional address (blank = collect).
+DELIVERY_FIELD = [{"key": "delivery", "label": "Home delivery address (blank = collect in clinic)", "optional": True}]
 
 
 def _flatten(data, prefix=""):
@@ -130,7 +132,7 @@ def link_params(item: dict, price_id: str) -> dict:
         "custom_fields": [
             {"key": f["key"], "label": {"type": "custom", "custom": f["label"]},
              "type": "text", "optional": f["optional"]}
-            for f in CUSTOM_FIELDS[item["kind"]]
+            for f in CUSTOM_FIELDS[item["kind"]] + (DELIVERY_FIELD if item.get("delivery") else [])
         ],
         "custom_text": {"submit": {"message": SUBMIT_MESSAGE}},
         "after_completion": after_completion(item),

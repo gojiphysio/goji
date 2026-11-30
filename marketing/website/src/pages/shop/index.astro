@@ -66,7 +66,7 @@ const schema = {
           to arrange your first session.
         </p>
         <nav class="shop-jump" aria-label="Shop collections">
-          {SEASONAL && <a href={`#${SEASONAL.id}`}>{SEASONAL.kicker}</a>}
+          {SEASONAL && <a href={`#${SEASONAL.id}`}>{SEASONAL.title}</a>}
           {SHOP.map((c) => <a href={`#${c.id}`}>{c.title}</a>)}
         </nav>
       </div>
@@ -83,10 +83,15 @@ const schema = {
           <img src={SEASONAL.photo.src} alt={SEASONAL.photo.alt} width="1200" height="1200" loading="eager" decoding="async" />
         </div>
         <div class="shop-feature__body">
-          <p class="shop-feature__kicker">{SEASONAL.kicker}</p>
           <h2>{SEASONAL.title}</h2>
           <p class="shop-feature__lead">{SEASONAL.lead}</p>
           <p class="shop-prod__blurb">{SEASONAL.blurb}</p>
+          {SEASONAL.included && (
+            <div class="shop-feature__incl">
+              <h3>What's included</h3>
+              <ul>{SEASONAL.included.map((x) => <li>{x}</li>)}</ul>
+            </div>
+          )}
           <div class="shop-prod__buy">
             <div>
               <p class="shop-opt__price">{SEASONAL.price}</p>
@@ -257,7 +262,7 @@ const schema = {
     <p class="cart__empty" data-cart-empty>Your cart is empty.</p>
     <div class="cart__foot">
       <p class="cart__total"><span>Total</span> <strong data-cart-total></strong></p>
-      <p class="cart__note">Pay by card or PayNow. Socks and gift boxes are collected at the clinic.</p>
+      <p class="cart__note">Pay by card or PayNow. Socks are collected at the clinic. Gift boxes can be collected or delivered: add your address at checkout.</p>
       <p class="cart__error" data-cart-error hidden>
         Checkout didn't open. Please try again, or message us on WhatsApp and we'll sort it out.
       </p>
@@ -454,20 +459,13 @@ const schema = {
   .shop-feature__frame { aspect-ratio: 1 / 1; width: 100%; max-width: 520px; background: var(--clay); }
   .shop-feature__frame img { width: 100%; height: 100%; object-fit: cover; }
   .shop-feature__body { max-width: 54ch; }
-  .shop-feature__kicker {
-    display: inline-block;
-    margin: 0 0 var(--space-3);
-    padding: 4px 12px;
-    border-radius: var(--radius-pill);
-    background: var(--bg-content);
-    color: var(--color-primary);
-    font-size: var(--fs-small);
-    font-weight: var(--weight-semibold);
-    letter-spacing: 0.02em;
-  }
   .shop-feature__body h2 { margin-bottom: var(--space-2); }
   .shop-feature__lead { font-size: var(--fs-lead); line-height: var(--lh-body); margin-bottom: var(--space-3); }
-  .shop-feature .shop-prod__blurb { margin-bottom: var(--space-5); }
+  .shop-feature .shop-prod__blurb { margin-bottom: var(--space-4); }
+  .shop-feature__incl { margin-bottom: var(--space-5); }
+  .shop-feature__incl h3 { font-family: var(--font-body); font-weight: var(--weight-semibold); font-size: var(--fs-body); margin-bottom: var(--space-2); }
+  .shop-feature__incl ul { margin: 0; padding-left: 1.2em; color: var(--text-muted); line-height: var(--lh-body); }
+  .shop-feature__incl li::marker { color: var(--color-primary); }
   .shop-feature .shop-prod__buy { margin-top: 0; }
 
   /* Collections: photo-led blocks, alternating sides and surfaces. */

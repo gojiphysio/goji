@@ -47,3 +47,5 @@ the python.org build has no CA certificates and fails the TLS handshake.
 2. If there is no invoice (Plato was down), enter it by hand: invoice the item,
    payment mode **Stripe** with the payment id as the reference, finalise.
 3. WhatsApp the buyer within one working day to book (or send the voucher code).
+4. Gift boxes: if the invoice notes say "DELIVER TO:", arrange delivery to that
+   address; otherwise it is collected in clinic.
