@@ -156,8 +156,7 @@ export const SHOP: ShopCollection[] = [
           "Strut it, Goji Girl! Cream and cherry-red crew socks featuring our very own Pilates-loving Goji Girl.",
         specs: ["Size: EU 35–39", "Crew length: 18 cm", "Material: 85% combed cotton, 10% polyester, 5% spandex", "Available in Grip and Non-Grip"],
         photos: [
-          { src: "/photos/shop/socks-girl-art.webp", alt: "A pair of Goji Girl socks from the side under a GOJI GIRL banner: cream rib-knit with a red cuff, the near sock embroidered with a goji berry doing Pilates on a mat." },
-          { src: "/photos/shop/socks-girl-front.webp", alt: "A Goji Girl sock from the side, showing the embroidered berry on the cuff." },
+          { src: "/photos/shop/socks-girl-art.webp", alt: "A Goji Girl sock from the side under a GOJI GIRL banner: cream rib-knit with a red cuff and an embroidered goji berry doing Pilates on a mat." },
           { src: "/photos/shop/socks-girl-sole.webp", alt: "The grip sole of a Goji Girl sock, covered in grip dots with GOJI spelt out across the middle." },
         ],
         variants: [
@@ -174,8 +173,7 @@ export const SHOP: ShopCollection[] = [
           "Squat it, Goji Gang! Oat and cocoa crew socks featuring our effortlessly cool Goji Gang.",
         specs: ["Size: EU 38–43", "Crew length: 20 cm", "Material: 85% combed cotton, 10% polyester, 5% spandex", "Available in Grip and Non-Grip"],
         photos: [
-          { src: "/photos/shop/socks-gang-art.webp", alt: "A pair of Goji Gang socks from the side under a GOJI GANG banner: oat rib-knit with a brown cuff, the near sock embroidered with two goji berries, one in sunglasses." },
-          { src: "/photos/shop/socks-gang-front.webp", alt: "A Goji Gang sock from the side, showing the two embroidered berries on the cuff." },
+          { src: "/photos/shop/socks-gang-art.webp", alt: "A Goji Gang sock from the side under a GOJI GANG banner: oat rib-knit with a brown cuff and two embroidered goji berries, one in sunglasses." },
           { src: "/photos/shop/socks-gang-sole.webp", alt: "The grip sole of a Goji Gang sock, covered in grip dots with GOJI spelt out across the middle." },
         ],
         variants: [
@@ -190,7 +188,7 @@ export const SHOP: ShopCollection[] = [
     title: "Private Pilates",
     lead:
       "55-minute reformer and mat sessions with our STOTT PILATES® certified instructor, one to one or shared with someone you train with.",
-    photo: { src: "/photos/services/private-pilates-800.webp", alt: "A client on the reformer during a Private Pilates session at Goji." },
+    photo: { src: "/photos/services/private-pilates.webp", alt: "A client on the reformer during a Private Pilates session at Goji." },
     groups: [
       { id: "1:1", label: "1:1" },
       { id: "2:1", label: "2:1, shared", hint: "Shared by two people. The price covers both." },
@@ -209,7 +207,7 @@ export const SHOP: ShopCollection[] = [
     title: "Clinical Pilates and Strength & Conditioning",
     lead:
       "55-minute sessions led by our AHPC-licensed physiotherapists. Sessions are interchangeable, so your programme can move between Clinical Pilates and Strength & Conditioning as you progress.",
-    photo: { src: "/photos/services/strength-conditioning-800.webp", alt: "A woman training with a kettlebell during a Goji Strength & Conditioning session." },
+    photo: { src: "/photos/services/strength-conditioning.webp", alt: "A woman training with a kettlebell during a Goji Strength & Conditioning session." },
     groups: [
       { id: "1:1", label: "1:1" },
       { id: "2:1", label: "2:1, shared", hint: "Shared by two people. The price covers both." },
