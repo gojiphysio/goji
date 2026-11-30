@@ -35,10 +35,17 @@ const schema = {
   itemListElement: [
     ...(SEASONAL?.status === "buy" ? [{
       "@type": "Offer",
-      name: SEASONAL.title,
       priceCurrency: "SGD",
       price: String(priceCents(SEASONAL.price)! / 100),
+      availability: "https://schema.org/InStock",
       url: `https://www.gojiphysio.com/shop/#${SEASONAL.id}`,
+      itemOffered: {
+        "@type": "Product",
+        name: `${SEASONAL.name} | ${SEASONAL.title}`,
+        description: "A postpartum gift box from Goji in Singapore: a new mum gift and mother and baby gift set with everyday comforts, baby gifts and exclusive partner perks.",
+        image: `https://www.gojiphysio.com${SEASONAL.photo.src}`,
+        brand: { "@type": "Brand", name: "Goji" },
+      },
     }] : []),
     ...buyable.map(({ c, o }) => ({
     "@type": "Offer",
@@ -52,8 +59,8 @@ const schema = {
 ---
 
 <BaseLayout
-  title="Shop: Pilates packages and gift vouchers | Goji Physiotherapy"
-  description="Goji Girl and Goji Gang grip socks, Pilates packages and Goji gift vouchers, online by card or PayNow."
+  title="Postpartum Gift Box Singapore, Pilates Packs and Socks | Goji"
+  description="The Goji Mama postpartum gift box for new mums in Singapore, plus Goji Girl and Goji Gang grip socks, Pilates packages and gift vouchers. Card or PayNow."
   schema={schema}
 >
   <section class="shop-hero">
@@ -61,7 +68,8 @@ const schema = {
       <div class="shop-hero__text">
         <h1>Shop</h1>
         <p class="shop-hero__lead">
-          Pilates sessions and packs, gift vouchers and a little Goji merch. Pay
+          A postpartum gift box, Pilates sessions and packs, gift vouchers and a
+          little Goji merch. Pay
           online by card or PayNow, and we'll WhatsApp you within one working day
           to arrange your first session.
         </p>
@@ -83,15 +91,32 @@ const schema = {
           <img src={SEASONAL.photo.src} alt={SEASONAL.photo.alt} width="1200" height="1200" loading="eager" decoding="async" />
         </div>
         <div class="shop-feature__body">
-          <h2>{SEASONAL.title}</h2>
-          <p class="shop-feature__lead">{SEASONAL.lead}</p>
+          <h2 class="shop-feature__title">
+            <span class="shop-feature__name">{SEASONAL.name}</span>
+            {SEASONAL.title}
+          </h2>
+          <p class="shop-feature__tagline">{SEASONAL.tagline}</p>
           <p class="shop-prod__blurb">{SEASONAL.blurb}</p>
           {SEASONAL.included && (
             <div class="shop-feature__incl">
               <h3>What's included</h3>
-              <ul>{SEASONAL.included.map((x) => <li>{x}</li>)}</ul>
+              <ul>{SEASONAL.included.map((x) => <li>{x.bold && <strong>{x.bold} </strong>}{x.text}</li>)}</ul>
             </div>
           )}
+          {SEASONAL.notes?.map((t) => <p class="shop-feature__note">{t}</p>)}
+          <div class="shop-prod__buy">
+            <div>
+              <p class="shop-opt__price">{SEASONAL.price}</p>
+              {SEASONAL.detail && <p class="shop-opt__detail">{SEASONAL.detail}</p>}
+            </div>
+            {SEASONAL.status === "buy"
+              ? <Button as="button" data-add={SEASONAL.key} data-name={`${SEASONAL.name} ${SEASONAL.title}`} data-cents={priceCents(SEASONAL.price)}>Add to cart</Button>
+              : <Button slug="web-wa" variant="secondary">Ask us</Button>}
+          </div>
+        </div>
+      </div>
+    </section>
+  )}
           <div class="shop-prod__buy">
             <div>
               <p class="shop-opt__price">{SEASONAL.price}</p>
@@ -139,9 +164,14 @@ const schema = {
                 </div>
                 <h3 class="shop-prod__name">{o.name}</h3>
                 {o.blurb && <p class="shop-prod__blurb">{o.blurb}</p>}
+                {o.specs && (
+                  <ul class="shop-prod__specs" aria-label={`${o.name} specifications`}>
+                    {o.specs.map((x) => <li>{x}</li>)}
+                  </ul>
+                )}
                 {o.variants && (
                   <fieldset class="shop-prod__variants">
-                    <legend class="visually-hidden">{o.name}: choose a sole</legend>
+                    <legend class="shop-prod__variants-label">Sole</legend>
                     {o.variants.map((v, k) => (
                       <label class="shop-prod__variant">
                         <input type="radio" name={`${o.key}-variant`} value={v.key} checked={k === 0} />
@@ -459,8 +489,23 @@ const schema = {
   .shop-feature__frame { aspect-ratio: 1 / 1; width: 100%; max-width: 520px; background: var(--clay); }
   .shop-feature__frame img { width: 100%; height: 100%; object-fit: cover; }
   .shop-feature__body { max-width: 54ch; }
-  .shop-feature__body h2 { margin-bottom: var(--space-2); }
-  .shop-feature__lead { font-size: var(--fs-lead); line-height: var(--lh-body); margin-bottom: var(--space-3); }
+  .shop-feature__title { margin-bottom: var(--space-2); }
+  .shop-feature__name {
+    display: block;
+    margin-bottom: var(--space-1);
+    font-family: var(--font-body);
+    font-size: var(--fs-small);
+    font-weight: var(--weight-semibold);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--color-primary);
+  }
+  .shop-feature__tagline { font-size: var(--fs-lead); font-style: italic; line-height: var(--lh-body); margin-bottom: var(--space-3); }
+  .shop-feature__incl strong { color: var(--text-default); font-weight: var(--weight-semibold); }
+  .shop-feature__note { color: var(--text-muted); line-height: var(--lh-body); margin: 0 0 var(--space-2); }
+  .shop-feature__note:last-of-type { margin-bottom: var(--space-5); }
+  .shop-prod__specs { list-style: none; padding: 0; margin: 0 0 var(--space-4); font-size: var(--fs-small); color: var(--text-muted); line-height: 1.6; }
+  .shop-prod__variants-label { float: left; width: 100%; padding: 0; margin-bottom: var(--space-2); font-size: var(--fs-small); font-weight: var(--weight-semibold); color: var(--text-default); }
   .shop-feature .shop-prod__blurb { margin-bottom: var(--space-4); }
   .shop-feature__incl { margin-bottom: var(--space-5); }
   .shop-feature__incl h3 { font-family: var(--font-body); font-weight: var(--weight-semibold); font-size: var(--fs-body); margin-bottom: var(--space-2); }
@@ -552,7 +597,7 @@ const schema = {
   }
   .shop-prod__buy .shop-opt__price { text-align: left; }
   .shop-prod__buy[hidden] { display: none; }
-  .shop-prod__variants { display: flex; gap: var(--space-2); border: 0; padding: 0; margin: auto 0 var(--space-4); }
+  .shop-prod__variants { display: flex; flex-wrap: wrap; gap: var(--space-2); border: 0; padding: 0; margin: auto 0 var(--space-4); }
   .shop-prod__variant span {
     display: inline-block;
     padding: 6px 14px;

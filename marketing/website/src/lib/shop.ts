@@ -61,6 +61,8 @@ export interface ShopOption {
   photos?: { src: string; alt: string }[];
   /** A short product description, shown on product cards. */
   blurb?: string;
+  /** Specifications, shown small under the description. */
+  specs?: string[];
   /** Versions to pick between on a product card; each has its own price and link. */
   variants?: ShopVariant[];
   /** Price-list rows sharing a group ("1:1" / "2:1") show under a group switch. */
@@ -92,11 +94,16 @@ export interface ShopCollection {
 export interface ShopFeature {
   id: string;
   key: string;
+  /** Product name, shown small above the title. */
+  name: string;
+  /** The heading and nav label (the search term, so it leads). */
   title: string;
-  lead: string;
+  tagline: string;
   blurb: string;
-  /** "What's included" list. */
-  included?: string[];
+  /** "What's included" list; `bold` is a highlighted lead-in. */
+  included?: { bold?: string; text: string }[];
+  /** Short lines after the list. */
+  notes?: string[];
   price: string;
   detail?: string;
   status: ShopStatus;
@@ -104,24 +111,33 @@ export interface ShopFeature {
 }
 
 export const SEASONAL: ShopFeature | undefined = {
-  id: "christmas",
+  id: "postpartum-gift-box",
   key: "gift-box-postpartum",
-  title: "Post-partum gift box",
-  lead: "For a new mum, with a little something for the baby.",
+  name: "The Goji Mama",
+  title: "Postpartum Gift Box",
+  tagline: "A little love for a whole new chapter.",
   blurb:
-    "The first months with a newborn are a lot of holding, a lot of rocking and not much sleep. This box is for the mum who's doing all of it.",
+    "A thoughtfully curated collection of postpartum essentials, everyday comforts and little treats for both mum and baby.",
   included: [
-    "PlayYard sleepsuit for the baby",
-    "roots² post partum blend, 60 capsules",
-    "Goji massage ball, for the shoulders doing all the carrying",
-    "Goji Girl grip socks, for when she's back on the mat",
+    { text: "1 × Signature Goji Girl Crew Socks" },
+    { text: "1 × Goji Massage Ball for Everyday Muscle Relief" },
+    { text: "1 × Buttery-soft PlayYard Baby Onesie (3–6 months)" },
+    { text: "1 × Nourishing Roots² Postpartum Blend" },
+    {
+      bold: "A Little More Love:",
+      text: "Exclusive perks from Goji and our favourite partner brands, including Mitera, cheak, The Needy Socks, Kex Society, and more.",
+    },
+  ],
+  notes: [
+    "Beautifully packaged in our signature Goji Gift Box.",
+    "The perfect gift for a new mum, a mum-to-be or yourself.",
   ],
   price: "$199",
   detail: "Collect in clinic or home delivery",
   status: "buy",
   photo: {
     src: "/photos/shop/gift-box-postpartum.webp",
-    alt: "An open kraft gift box holding a baby sleepsuit printed with clouds and castles, a bottle of roots² post partum blend, a black Goji massage ball, two red carnations and a pair of Goji Girl socks.",
+    alt: "The Goji Mama postpartum gift box from Goji in Singapore, a mother and baby gift set: Goji Girl crew socks, a Goji massage ball, a PlayYard baby onesie and Roots² Postpartum Blend in a kraft gift box.",
   },
 };
 
@@ -137,7 +153,8 @@ export const SHOP: ShopCollection[] = [
         detail: "One pair, collect at the clinic",
         status: "buy",
         blurb:
-          "Goji Girl has been holding the same side-lying leg lift since the day we opened, and she isn't about to stop for you. She lives on a cream rib-knit crew sock with a red cuff. Go grip to stay put on the reformer while she shows off, or non-grip for lounging about.",
+          "Strut it, Goji Girl! Cream and cherry-red crew socks featuring our very own Pilates-loving Goji Girl.",
+        specs: ["Size: EU 35–39", "Crew length: 18 cm", "Material: 85% combed cotton, 10% polyester, 5% spandex", "Available in Grip and Non-Grip"],
         photos: [
           { src: "/photos/shop/socks-girl-art.webp", alt: "A pair of Goji Girl socks from the side under a GOJI GIRL banner: cream rib-knit with a red cuff, the near sock embroidered with a goji berry doing Pilates on a mat." },
           { src: "/photos/shop/socks-girl-front.webp", alt: "A Goji Girl sock from the side, showing the embroidered berry on the cuff." },
@@ -154,7 +171,8 @@ export const SHOP: ShopCollection[] = [
         detail: "One pair, collect at the clinic",
         status: "buy",
         blurb:
-          "Two berries, one pair of sunglasses, and absolutely no plans to skip leg day. The Goji Gang roll deep on an oat rib-knit sock with a cocoa cuff. Go grip and the sole spells out GOJI, so even your footprints are on brand.",
+          "Squat it, Goji Gang! Oat and cocoa crew socks featuring our effortlessly cool Goji Gang.",
+        specs: ["Size: EU 38–43", "Crew length: 20 cm", "Material: 85% combed cotton, 10% polyester, 5% spandex", "Available in Grip and Non-Grip"],
         photos: [
           { src: "/photos/shop/socks-gang-art.webp", alt: "A pair of Goji Gang socks from the side under a GOJI GANG banner: oat rib-knit with a brown cuff, the near sock embroidered with two goji berries, one in sunglasses." },
           { src: "/photos/shop/socks-gang-front.webp", alt: "A Goji Gang sock from the side, showing the two embroidered berries on the cuff." },
