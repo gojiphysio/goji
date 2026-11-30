@@ -1,0 +1,84 @@
+{
+ "take": "t01-W3-s2026",
+ "status": "generated",
+ "settings": {
+  "scene": "t01",
+  "variant": "W3",
+  "seed": 2026,
+  "width": 576,
+  "height": 1024,
+  "frames": 193,
+  "steps": "8+3 distilled",
+  "lora": "none (LTX-2.5 distilled Q8, MLX)",
+  "prompt_key": "t01/W3",
+  "prompt_sha256": "c7c03e4461cb81e0a1150a706e7b4870a77c3caffea8829943e50ec3ffeaa092",
+  "prompt_format": "LTX prose (Episode 1 01-swagger recipe plus T01 events)"
+ },
+ "inputs": [
+  {
+   "role": "first-frame image, strength 1.0",
+   "path": "marketing/video-production/skills/goji-gta-video/assets/ep01-street.png",
+   "sha256": "396698cd2396bf7897d95fae1bb572b5ca67b41d17cfcae2a06c1496dd8d53e9"
+  }
+ ],
+ "runtime": {
+  "engine": "dgrauet/ltx-2-mlx 0.18.0 (goji-video-engine venv)",
+  "adapter_sha256": "8d9c1a90abe7303b9e2cbb336e27478c7e3c29eeb1506e953dd341f7bf7bbd33",
+  "model": "/Users/tidepool/Models/ltx-2.5-mlx-q8",
+  "env": "LTX2_COMPUTE_DTYPE=float16",
+  "hardware": "Mac M5 Pro, 64 GB"
+ },
+ "command": [
+  "/Users/tidepool/Projects/goji-video-engine/.venv/bin/python",
+  "/Users/tidepool/Projects/goji-reel-animation-v8/scripts/ltx25_community_adapter.py",
+  "generate",
+  "--model",
+  "/Users/tidepool/Models/ltx-2.5-mlx-q8",
+  "--distilled",
+  "--prompt",
+  "A continuous shot rendered as original 2004 GTA San Andreas PS2 gameplay: low-polygon characters, angular geometry, simple diffuse textures and warm baked lighting. Preserve the reference character, maroon yoga outfit, black ponytail, black purse and environment. The young woman walks forward with a loose confident swagger and alternating natural steps, her purse swinging gently. The camera follows directly behind at a constant distance. The SBS bus continues away. Her back remains toward the camera. A commuter in a light-blue shirt and khaki trousers walks toward the camera on her right and passes her. A passer-by in a yellow cap and yellow polo shirt steps out of the bus shelter and crosses in front of the camera from left to right, briefly hiding her, then stands at the kerb. She slows and stops on a round yellow marker painted on the pavement. No music, dialogue, captions or HUD.",
+  "--width",
+  "576",
+  "--height",
+  "1024",
+  "--frames",
+  "193",
+  "--frame-rate",
+  "24",
+  "--seed",
+  "2026",
+  "--no-audio",
+  "--output",
+  "/Users/tidepool/Projects/goji-ep02-runtime/takes/t01-W3-s2026/t01-W3-s2026.mp4",
+  "--image",
+  "/Users/tidepool/Projects/goji-h3-skill/marketing/video-production/skills/goji-gta-video/assets/ep01-street.png",
+  "0",
+  "1.0"
+ ],
+ "private_dir": "/Users/tidepool/Projects/goji-ep02-runtime/takes/t01-W3-s2026",
+ "wall_seconds": 214.2,
+ "output": {
+  "path": "/Users/tidepool/Projects/goji-ep02-runtime/takes/t01-W3-s2026/t01-W3-s2026.mp4",
+  "sha256": "1c3e9da8c0885f52d71812f2a080b346b7a4ba9a99debca2fe390d825f3eee99",
+  "probe": {
+   "width": 576,
+   "height": 1024,
+   "r_frame_rate": "24/1",
+   "nb_read_frames": "193"
+  }
+ },
+ "contact_frames": [
+  0,
+  17,
+  35,
+  52,
+  70,
+  87,
+  105,
+  122,
+  140,
+  157,
+  175,
+  192
+ ]
+}
