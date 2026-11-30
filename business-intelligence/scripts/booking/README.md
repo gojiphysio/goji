@@ -459,7 +459,7 @@ token rules as `/internal/book`.
 - **Verify once on the test patient before relying on it** that DELETE frees
   the slot in Plato's calendar.
 
-## Shop checkout (`/api/shop/*`): NOT live yet (status 2026-11-30)
+## Shop checkout (`/api/shop/*`): going live (status 2026-11-30)
 
 The website shop (`/shop`) posts the cart to `POST /api/shop/checkout`, which
 prices it in Stripe and returns a Checkout URL (`shop.py`). On 2026-11-30 the
@@ -470,24 +470,35 @@ in the Cloud Run logs; the site's cart request is fine.
 has **no Stripe key**: the logs show `ERROR shop checkout failed: STRIPE_API_KEY
 not set` and a 502. Neither `deploy.sh` nor `.github/workflows/deploy-booking.yml`
 mounts one, and Secret Manager only holds `stripe-test-key`. The live shop has
-never taken a payment. To go live (in this order):
-1. A person with Stripe access saves the **live** secret key as a new secret
-   (e.g. `stripe-live-key`) and grants `dashboard-sa` `secretAccessor`. Never
-   paste the key into chat or the repo.
-2. In Stripe, add a webhook to `https://booking.gojiphysio.com/api/stripe/webhook`
-   for `checkout.session.completed` and `checkout.session.async_payment_succeeded`;
-   save its signing secret (e.g. `stripe-webhook-secret`). Without it the webhook
-   returns 400 and orders only finalise when the buyer reaches `/shop/thanks`.
-3. Add `STRIPE_API_KEY=stripe-live-key:latest` and
-   `STRIPE_WEBHOOK_SECRET=stripe-webhook-secret:latest` to `SECRETS` in **both**
-   `deploy.sh` and the workflow (a missing secret fails the deploy, so only after
-   steps 1-2).
-4. Decide Plato write-through: `SHOP_PLATO_DRY_RUN` defaults to **on** in
-   `shop.py`, so paid orders are not invoiced into Plato until the service sets
-   `SHOP_PLATO_DRY_RUN=0`.
-5. Check the live Stripe Products/Prices exist (`../shop/stripe_catalog.py`
-   against the live key) and that Payment Methods include PayNow.
-6. Test with one real low-value order (a pair of socks, collection), then refund.
+never taken a payment.
+
+Go-live status (2026-11-30):
+- [x] PayNow and cards are on in Stripe's default payment method configuration.
+- [x] Live catalogue synced (`../shop/stripe_catalog.py --apply`, live key):
+  17 products/prices/links; `shop_links.live.json` updated. The old Private
+  Pilates links at the intro prices were deactivated. **`gift-box-postpartum`
+  is not in live Stripe yet**: its price is still marked `inferred` in
+  `catalog.json`. Confirm the price, drop `inferred`, and re-run the sync, or
+  the gift box fails with "unknown item".
+- [x] Live webhook `we_1UhMQH...` to `https://booking.gojiphysio.com/api/stripe/webhook`
+  for `checkout.session.completed` and `checkout.session.async_payment_succeeded`.
+- [x] Secret Manager: `stripe-live-key` (restricted key) and
+  `stripe-webhook-secret`, both readable by `dashboard-sa`.
+- [x] `deploy.sh` and the workflow mount both secrets and set
+  `SHOP_PLATO_DOCTOR=SHP` (the workflow used to drop it) and
+  `SHOP_PLATO_DRY_RUN` (repo variable, default `1`).
+- [ ] Test order 1, dry run: one pair of socks, collection, PayNow. Check the
+  thanks page, the team email, the webhook's 200 in Stripe and `shop DRY RUN`
+  in the logs; then refund.
+- [ ] Turn on Plato writes: repo variable `SHOP_PLATO_DRY_RUN=0`, re-run the
+  workflow. Test order 2 with delivery: a finalised Plato invoice under doctor
+  SHP, payment mode Stripe, ref = PaymentIntent, and `plato_invoice_id` on the
+  PaymentIntent. Refund in Stripe **and** void the invoice in Plato: a refund
+  never touches Plato.
+- [ ] Optional: `SHOP_STRIPE_TOS=1` makes buyers tick the shop policy.
+
+A live-mode order bills the real buyer's Plato record (only test-mode orders go
+to `ZZ Goji Shop Test`).
 
 **2. Branch previews (`goji-shop-sandbox`, Stripe test mode).** The sandbox only
 accepts the Origins in its `CORS_ORIGIN`, which was set to the old shop branch

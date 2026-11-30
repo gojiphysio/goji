@@ -1,7 +1,19 @@
 {
-  "pp-1to1-5": "https://buy.stripe.com/00w00idHW32u1564CuejK00",
-  "pp-1to1-10": "https://buy.stripe.com/8x28wO33icD44hi0meejK01",
-  "pp-2to1-5": "https://buy.stripe.com/dRm00i6fu8mOaFG2umejK02",
-  "pp-2to1-10": "https://buy.stripe.com/00waEW6fu0Um7tud90ejK03",
-  "gift-voucher": "https://buy.stripe.com/14A9AS0Va0Um1569WOejK04"
+  "pp-1to1-1": "https://buy.stripe.com/4gMeVcdHWdH829ac4WejK05",
+  "pp-1to1-5": "https://buy.stripe.com/dRm6oG47m9qS3deglcejK06",
+  "pp-1to1-10": "https://buy.stripe.com/5kQ6oG1Ze32u8xy2umejK07",
+  "pp-2to1-1": "https://buy.stripe.com/dRmcN40Va5aC9BC8SKejK08",
+  "pp-2to1-5": "https://buy.stripe.com/00wfZggU87iKbJK4CuejK09",
+  "pp-2to1-10": "https://buy.stripe.com/7sY14mcDS1Yq5lm2umejK0a",
+  "cpsc-1to1-1": "https://buy.stripe.com/5kQ5kCbzO6eGeVWb0SejK0b",
+  "cpsc-1to1-5": "https://buy.stripe.com/aFa8wOdHWbz09BCd90ejK0c",
+  "cpsc-1to1-10": "https://buy.stripe.com/6oUdR80Vabz0bJKc4WejK0d",
+  "cpsc-2to1-1": "https://buy.stripe.com/28E5kC7jy46yg005GyejK0e",
+  "cpsc-2to1-5": "https://buy.stripe.com/dRm8wO33igTkaFGb0SejK0f",
+  "cpsc-2to1-10": "https://buy.stripe.com/28E28q9rG5aCdRS9WOejK0g",
+  "gift-voucher": "https://buy.stripe.com/14A9AS0Va0Um1569WOejK04",
+  "socks-girl-grip": "https://buy.stripe.com/28EcN41ZedH8cNO7OGejK0h",
+  "socks-girl-nongrip": "https://buy.stripe.com/4gM00igU81Yq0126KCejK0i",
+  "socks-gang-grip": "https://buy.stripe.com/6oUeVc8nCauWdRS6KCejK0j",
+  "socks-gang-nongrip": "https://buy.stripe.com/cNicN46fu7iK0128SKejK0k"
 }
