@@ -142,8 +142,9 @@ export interface ShopFeature {
   physical?: boolean;
   /** The cart offers an optional gift message when this is in it. */
   giftMessage?: boolean;
-  /** The only items that may be delivered (free, within Singapore); every
-   *  other physical item is collection only. Must match shop.py DELIVERABLE_KEYS. */
+  /** An order holding this may be delivered (free, within Singapore), the rest
+   *  of the order with it; any other order is collection only. Must match
+   *  shop.py DELIVERABLE_KEYS. */
   deliverable?: boolean;
   price: string;
   /** A previous price, shown struck through beside `price` during a limited
