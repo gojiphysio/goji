@@ -21,7 +21,7 @@ import PetalPhoto from "../../components/watercolor/PetalPhoto.astro";
 import Bloom from "../../components/watercolor/Bloom.astro";
 import { Icon } from "astro-icon/components";
 import {
-  DELIVERY_FEE, MOVE_IDS, SEASONAL, SHOP, SHOP_NAV, VOUCHER_AMOUNTS, packMaths, priceCents, shopBackend,
+  MOVE_IDS, SEASONAL, SHOP, SHOP_NAV, VOUCHER_AMOUNTS, packMaths, priceCents, shopBackend,
   type ShopCollection, type ShopOption,
 } from "../../lib/shop.ts";
 import { CTA, cta } from "../../lib/links.ts";
@@ -36,6 +36,8 @@ const physicalKeys = [
   ...(SEASONAL?.physical ? [SEASONAL.key] : []),
 ];
 const giftKeys = SEASONAL?.giftMessage ? [SEASONAL.key] : [];
+// Only these may be delivered, free (shop.py DELIVERABLE_KEYS); the rest is collection only.
+const deliverableKeys = SEASONAL?.deliverable ? [SEASONAL.key] : [];
 
 const byId = (id: string) => SHOP.find((c) => c.id === id)!;
 const socks = byId("goji-gang-merch");
@@ -117,16 +119,41 @@ const schema = {
   {SEASONAL && (
     <section id={SEASONAL.id} class="shop-coll shop-feature">
       <div class="container shop-feature__grid">
-        <div class="gj-frame gj-frame--petal shop-feature__frame">
-          <img src={SEASONAL.photo.src} alt={SEASONAL.photo.alt} width="1200" height="1200" loading="eager" decoding="async" />
-        </div>
-        <div class="shop-feature__body">
+        {/* Head (name, blurb, clinical care) comes before the photo so phones see the
+            care panel first; on wide screens the photo sits left of both halves. */}
+        <div class="shop-feature__body shop-feature__head">
+          {SEASONAL.label && <p class="shop-feature__label">{SEASONAL.label}</p>}
           <h2 class="shop-feature__title">{SEASONAL.name}</h2>
           <p class="shop-tagline">{SEASONAL.tagline}</p>
           {SEASONAL.blurb.map((t) => <p class="shop-feature__blurb">{t}</p>)}
+          {SEASONAL.care && (
+            <div class="shop-care">
+              <h3 class="shop-care__title">{SEASONAL.care.title}</h3>
+              <ul class="shop-care__list">
+                {SEASONAL.care.items.map((x) => (
+                  <li><Icon name={x.icon} class="shop-care__icon" aria-hidden="true" /><span>{x.text}</span></li>
+                ))}
+              </ul>
+              {SEASONAL.care.how && (
+                <details class="shop-care__how">
+                  <summary>{SEASONAL.care.how.title}</summary>
+                  <ul>
+                    {SEASONAL.care.how.points.map((t) => (
+                      <li>{t.split("WhatsApp").flatMap((part, i) => (i ? [<a href={wa}>WhatsApp</a>, part] : [part]))}</li>
+                    ))}
+                  </ul>
+                </details>
+              )}
+            </div>
+          )}
+        </div>
+        <div class="gj-frame gj-frame--petal shop-feature__frame">
+          <img src={SEASONAL.photo.src} alt={SEASONAL.photo.alt} width="1200" height="1200" loading="eager" decoding="async" />
+        </div>
+        <div class="shop-feature__body shop-feature__rest">
           {SEASONAL.included && (
             <div class="shop-feature__incl">
-              <h3>What's inside</h3>
+              <h3>{SEASONAL.includedTitle ?? "What's inside"}</h3>
               <ul>{SEASONAL.included.map((x) => <li>{x}</li>)}</ul>
             </div>
           )}
@@ -196,6 +223,7 @@ const schema = {
                 <div>
                   <p class="shop-opt__price">{v.price ?? "Coming soon"}</p>
                   {o.detail && <p class="shop-opt__detail">{o.detail}</p>}
+                  {socks.physical && <p class="shop-opt__detail">Available for in-clinic collection only</p>}
                 </div>
                 {v.status === "buy" && (
                   <Button as="button" data-add={v.key} data-name={o.variants ? `${o.name}, ${v.label}` : o.name}
@@ -323,8 +351,8 @@ const schema = {
         <li>
           <Icon name="tabler:truck-delivery" class="shop-info__icon" aria-hidden="true" />
           <div>
-            <h3>Islandwide delivery</h3>
-            <p>${DELIVERY_FEE} per order, delivered within 3–5 working days.</p>
+            <h3>Complimentary delivery</h3>
+            <p>Within Singapore for The Goji Mama Postpartum Gift Box, within 3–5 working days. All other products are for in-clinic collection only.</p>
           </div>
         </li>
         <li>
@@ -362,7 +390,7 @@ const schema = {
   </div>
 
   <dialog class="cart" data-cart data-api={api} data-physical={JSON.stringify(physicalKeys)}
-    data-gift={JSON.stringify(giftKeys)} data-fee={DELIVERY_FEE * 100} aria-labelledby="cart-title">
+    data-gift={JSON.stringify(giftKeys)} data-deliverable={JSON.stringify(deliverableKeys)} aria-labelledby="cart-title">
     <div class="cart__head">
       <h2 id="cart-title" class="cart__title">Your cart</h2>
       <button type="button" class="cart__close" data-cart-close aria-label="Close cart">×</button>
@@ -376,9 +404,12 @@ const schema = {
     <p class="cart__empty" data-cart-empty>Your cart is empty.</p>
     <form class="fulfil" data-fulfil hidden novalidate>
       <fieldset class="fulfil__pick" data-fulfil-pick>
-        <legend class="fulfil__legend">How would you like to receive your products?</legend>
+        <legend class="fulfil__legend">How would you like to receive your gift box?</legend>
         <p class="fulfil__hint fulfil__hint--mixed" data-mixed-hint hidden>
           This applies to your products only. We'll be in touch about your sessions or vouchers within 3–5 working days.
+        </p>
+        <p class="fulfil__hint" data-collect-hint hidden>
+          Complimentary delivery applies to the gift box only. Your other products are for in-clinic collection.
         </p>
         <label class="fulfil__opt">
           <input class="visually-hidden" type="radio" name="method" value="pickup" required />
@@ -387,15 +418,18 @@ const schema = {
             <span class="fulfil__desc">Collect at Goji, Lentor Modern. We'll let you know when it's ready, within 3–5 working days.</span>
           </span>
         </label>
-        <label class="fulfil__opt">
+        <label class="fulfil__opt" data-delivery-opt>
           <input class="visually-hidden" type="radio" name="method" value="delivery" required />
           <span class="fulfil__card">
-            <span class="fulfil__head"><span>Islandwide delivery</span><span class="fulfil__price">+${DELIVERY_FEE}</span></span>
-            <span class="fulfil__desc">${DELIVERY_FEE} per order, delivered within 3–5 working days.</span>
+            <span class="fulfil__head"><span>Complimentary delivery within Singapore</span><span class="fulfil__price">Free</span></span>
+            <span class="fulfil__desc">Your gift box, delivered within 3–5 working days.</span>
           </span>
         </label>
         <p class="fulfil__error" data-pick-error role="alert" hidden>Choose collection or delivery.</p>
       </fieldset>
+      <p class="fulfil__hint" data-collect-only hidden>
+        Your products are for in-clinic collection at Goji, Lentor Modern. We'll let you know when they're ready, within 3–5 working days.
+      </p>
       <fieldset class="fulfil__fields" data-delivery hidden disabled>
         <legend class="fulfil__legend">Delivery details</legend>
         <label class="fulfil__check">
@@ -419,8 +453,6 @@ const schema = {
       </fieldset>
     </form>
     <div class="cart__foot">
-      <p class="cart__fee" data-cart-subtotal-row hidden><span>Subtotal</span> <span data-cart-subtotal></span></p>
-      <p class="cart__fee" data-cart-fee hidden><span>Islandwide delivery</span> <span>${DELIVERY_FEE}</span></p>
       <p class="cart__total"><span>Total</span> <strong data-cart-total></strong></p>
       <p class="cart__note">Pay securely by card or PayNow. By checking out you agree to our <a href="/policies/#shop" target="_blank" rel="noopener">Shop &amp; Purchase Policy</a>.</p>
       <p class="cart__error" data-cart-error hidden>
@@ -449,11 +481,14 @@ const schema = {
   };
   const same = (a: Line, key: string, amount?: number) => a.key === key && a.amount === amount;
 
-  // --- Fulfilment: physical items need Pick Up or Delivery; the fee is shown
-  // here, but the server prices it.
+  // --- Fulfilment: physical items are collected in clinic; a cart with the gift
+  // box may choose free delivery instead (the server checks the same rule).
   const PHYSICAL: string[] = JSON.parse(dlg.dataset.physical || "[]");
   const GIFT: string[] = JSON.parse(dlg.dataset.gift || "[]");
-  const FEE = Number(dlg.dataset.fee || 0);
+  const DELIVERABLE: string[] = JSON.parse(dlg.dataset.deliverable || "[]");
+  // Delivery is offered only with a deliverable item (the gift box); otherwise
+  // physical items are collection only and the cart asks nothing.
+  const canDeliver = () => cart.some((l) => DELIVERABLE.includes(l.key));
   const form = dlg.querySelector<HTMLFormElement>("[data-fulfil]")!;
   const delivery = form.querySelector<HTMLFieldSetElement>("[data-delivery]")!;
   const giftBox = form.querySelector<HTMLFieldSetElement>("[data-gift-fields]")!;
@@ -461,12 +496,17 @@ const schema = {
   const isRecipient = form.querySelector<HTMLInputElement>("[data-is-recipient]")!;
   const method = () => form.querySelector<HTMLInputElement>('input[name="method"]:checked')?.value;
   const hasPhysical = () => cart.some((l) => PHYSICAL.includes(l.key));
-  const delivering = () => hasPhysical() && method() === "delivery";
+  const delivering = () => canDeliver() && method() === "delivery";
   const show = (el: HTMLFieldSetElement, on: boolean) => { el.hidden = !on; el.disabled = !on; };
   function syncFulfil() {
     const phys = hasPhysical();
     form.hidden = !phys && !cart.some((l) => GIFT.includes(l.key));
-    form.querySelector<HTMLElement>("[data-fulfil-pick]")!.hidden = !phys;
+    const pickup = form.querySelector<HTMLInputElement>('input[name="method"][value="pickup"]')!;
+    if (phys && !canDeliver()) pickup.checked = true;   // collection only: no choice to make
+    form.querySelector<HTMLElement>("[data-fulfil-pick]")!.hidden = !canDeliver();
+    form.querySelector<HTMLElement>("[data-collect-only]")!.hidden = !phys || canDeliver();
+    form.querySelector<HTMLElement>("[data-collect-hint]")!.hidden =
+      !canDeliver() || !cart.some((l) => PHYSICAL.includes(l.key) && !DELIVERABLE.includes(l.key));
     show(delivery, delivering());
     show(recipient, delivering() && !isRecipient.checked);
     form.querySelector<HTMLElement>("[data-recipient-hint]")!.hidden = !isRecipient.checked;
@@ -484,12 +524,7 @@ const schema = {
   function render() {
     syncFulfil();
     const count = cart.reduce((n, l) => n + l.qty, 0);
-    const fee = delivering() ? FEE : 0;
-    const subtotal = cart.reduce((n, l) => n + l.cents * l.qty, 0);
-    const total = subtotal + fee;
-    dlg.querySelector<HTMLElement>("[data-cart-fee]")!.hidden = !fee;
-    dlg.querySelector<HTMLElement>("[data-cart-subtotal-row]")!.hidden = !fee;
-    dlg.querySelector<HTMLElement>("[data-cart-subtotal]")!.textContent = money(subtotal);
+    const total = cart.reduce((n, l) => n + l.cents * l.qty, 0);
     bar.hidden = count === 0;
     document.querySelectorAll("[data-cart-count]").forEach((el) => (el.textContent = `${count} item${count === 1 ? "" : "s"}`));
     document.querySelectorAll("[data-cart-total]").forEach((el) => (el.textContent = money(total)));
@@ -720,19 +755,37 @@ const schema = {
 
   /* Flagship: the gift box, one big product block. */
   .shop-feature { background: var(--blush); }
-  .shop-feature__grid { display: grid; gap: clamp(var(--space-5), 4vw, var(--space-8)); align-items: center; }
+  .shop-feature__grid { display: grid; gap: var(--space-5); }
+  .shop-feature__rest > :first-child { margin-top: 0; }
   .shop-feature__frame { aspect-ratio: 1 / 1; width: 100%; max-width: 560px; background: var(--clay); }
   .shop-feature__frame img { width: 100%; height: 100%; object-fit: cover; }
   .shop-feature__body { max-width: 54ch; }
   .shop-feature__title { margin-bottom: var(--space-2); font-size: var(--fs-h1); }
   .shop-feature__blurb { color: var(--text-muted); line-height: var(--lh-body); margin: 0 0 var(--space-3); }
-  .shop-feature__incl { margin: var(--space-5) 0 0; }
+  .shop-feature__label {
+    margin: 0 0 var(--space-2); font-size: var(--fs-small); font-weight: var(--weight-semibold);
+    letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-muted);
+  }
+  /* The clinical inclusions lead: one tinted panel, deep red heading and icons. */
+  .shop-care { margin: var(--space-4) 0 0; padding: var(--space-4); background: var(--linen); border-radius: var(--radius-md); }
+  .shop-care__title {
+    font-family: var(--font-body); font-weight: var(--weight-semibold); font-size: var(--fs-body);
+    color: var(--color-primary); margin: 0 0 var(--space-3);
+  }
+  .shop-care__list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-3); }
+  .shop-care__list li { display: grid; grid-template-columns: 1.5rem 1fr; gap: var(--space-3); align-items: start; line-height: var(--lh-body); }
+  .shop-care__icon { width: 1.5rem; height: 1.5rem; color: var(--color-primary); }
+  .shop-care__how { margin-top: var(--space-3); padding-top: var(--space-3); border-top: 1px solid var(--rule); font-size: var(--fs-small); }
+  .shop-care__how summary { cursor: pointer; font-weight: var(--weight-semibold); }
+  .shop-care__how ul { margin: var(--space-2) 0 0; padding-left: 1.2em; color: var(--text-muted); line-height: var(--lh-body); }
+  .shop-care__how a { color: var(--color-primary); text-decoration: underline; }
+  .shop-feature__incl { margin: var(--space-4) 0 0; }
   .shop-feature__incl h3 { font-family: var(--font-body); font-weight: var(--weight-semibold); font-size: var(--fs-body); margin-bottom: var(--space-2); }
   .shop-feature__incl ul { margin: 0; padding-left: 1.2em; color: var(--text-muted); line-height: var(--lh-body); }
   .shop-feature__incl p { margin: 0; color: var(--text-muted); line-height: var(--lh-body); }
   .shop-feature__incl li::marker { color: var(--color-primary); }
   .shop-feature__note { color: var(--text-muted); line-height: var(--lh-body); margin: 0 0 var(--space-2); }
-  .shop-feature__incl + .shop-feature__note { margin-top: var(--space-5); }
+  .shop-feature__incl + .shop-feature__note { margin-top: var(--space-4); }
   .shop-feature .shop-prod__buy { margin-top: var(--space-5); }
 
   /* Collections: photo-led blocks, alternating sides and surfaces. */
@@ -933,8 +986,6 @@ const schema = {
   .fulfil__hint { margin: calc(-1 * var(--space-2)) 0 0; color: var(--text-muted); font-size: var(--fs-small); }
   .fulfil__hint--mixed { margin: calc(-1 * var(--space-2)) 0 var(--space-1); line-height: var(--lh-body); }
   .fulfil__row { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); }
-  .cart__fee { display: flex; justify-content: space-between; margin: 0 0 var(--space-2); color: var(--text-muted); }
-  .cart__fee[hidden] { display: none; }
 
   /* Cart: a bar pinned to the bottom of the shop while it has items. */
   .cart-bar {
@@ -1039,7 +1090,13 @@ const schema = {
     .shop-hero__grid { grid-template-columns: 1.3fr 0.7fr; align-items: end; }
     .shop-hero__sprig { display: block; }
     .shop-coll__grid { grid-template-columns: 0.85fr 1.15fr; }
-    .shop-feature__grid { grid-template-columns: 1.05fr 0.95fr; }
+    .shop-feature__grid {
+      grid-template-columns: 1.05fr 0.95fr; grid-template-areas: "photo head" "photo rest";
+      column-gap: clamp(var(--space-5), 4vw, var(--space-8)); row-gap: var(--space-4); align-content: center;
+    }
+    .shop-feature__frame { grid-area: photo; align-self: center; }
+    .shop-feature__head { grid-area: head; align-self: end; }
+    .shop-feature__rest { grid-area: rest; align-self: start; }
     .shop-coll :global(.shop-coll__frame) { aspect-ratio: 4 / 5; }
     .shop-art :global(.shop-art__bloom) { width: 78%; }
     .shop-coll__grid--flip { grid-template-columns: 1.15fr 0.85fr; }

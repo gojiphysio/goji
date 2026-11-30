@@ -37,10 +37,6 @@ export function priceCents(price?: string): number | undefined {
 
 export const VOUCHER_AMOUNTS = [50, 100, 150, 200, 300, 500];
 
-/** Flat delivery fee (SGD), once per order. Display only: the booking service
- *  (shop.py DELIVERY_FEE_CENTS) prices it. */
-export const DELIVERY_FEE = 20;
-
 export type ShopStatus = "buy" | "ask" | "soon";
 
 /** A buyable version of a product card (e.g. grip or non-grip sole). */
@@ -81,7 +77,7 @@ export interface ShopOption {
 }
 
 export interface ShopCollection {
-  /** Physical goods: the cart asks Pick Up or Delivery. */
+  /** Physical goods: collected in clinic, or delivered when `deliverable`. */
   physical?: boolean;
   /** Labels and hints for the group switch, in order (first is selected). */
   groups?: { id: string; label: string; hint?: string }[];
@@ -118,6 +114,8 @@ export interface ShopCollection {
 export interface ShopFeature {
   id: string;
   key: string;
+  /** A small label above the name. */
+  label?: string;
   /** The product name: the heading and cart line. */
   name: string;
   /** The section-nav label. */
@@ -125,16 +123,28 @@ export interface ShopFeature {
   tagline: string;
   /** Opening paragraphs. */
   blurb: string[];
+  /** The clinical inclusions, shown first in a tinted panel with an icon each
+   *  (Tabler names), plus a collapsible "how it works" note. */
+  care?: {
+    title: string;
+    items: { icon: string; text: string }[];
+    how?: { title: string; points: string[] };
+  };
+  /** Heading over `included` (default "What's inside"). */
+  includedTitle?: string;
   /** "What's inside" list. */
   included?: string[];
   /** An extra block after the list (the partner perks). */
   extra?: { title: string; text: string };
   /** Short lines after the list. */
   notes?: string[];
-  /** Physical goods: the cart asks Pick Up or Delivery. */
+  /** Physical goods: collected in clinic, or delivered when `deliverable`. */
   physical?: boolean;
   /** The cart offers an optional gift message when this is in it. */
   giftMessage?: boolean;
+  /** The only items that may be delivered (free, within Singapore); every
+   *  other physical item is collection only. Must match shop.py DELIVERABLE_KEYS. */
+  deliverable?: boolean;
   price: string;
   /** A previous price, shown struck through beside `price` during a limited
    *  reduction. Display only: Stripe charges `price` (catalog.json). Only use a
@@ -154,33 +164,51 @@ export interface ShopFeature {
 export const SEASONAL: ShopFeature | undefined = {
   id: "postpartum-gift-box",
   key: "gift-box-postpartum",
+  label: "Developed by women's health physiotherapists",
   name: "The Goji Mama Postpartum Gift Box",
   nav: "Gift Box",
   tagline: "Because when a baby is born, a mum is born too.",
   blurb: [
-    "We've brought together some of our favourite postpartum essentials, everyday comforts and little treats for both mum and baby, thoughtfully curated for the early days of motherhood.",
+    "Created by Goji's women's health physiotherapists, a thoughtful gift that brings together clinical care, postpartum recovery essentials and little comforts for mum and baby.",
   ],
+  care: {
+    title: "Postpartum Care by Goji",
+    items: [
+      { icon: "tabler:video", text: "15-minute 1:1 Women's Health Physiotherapy Teleconsult via Google Meet" },
+      { icon: "tabler:book-2", text: "The Goji Guide to Postpartum Recovery & Diastasis Recti, our exclusive printed resource" },
+    ],
+    how: {
+      title: "How the teleconsult works",
+      points: [
+        "It's held over Google Meet with a Goji women's health physiotherapist.",
+        "Arrange your appointment with us on WhatsApp.",
+        "It gives initial postpartum guidance and does not replace a comprehensive physiotherapy assessment.",
+      ],
+    },
+  },
+  includedTitle: "Inside your gift box",
   included: [
-    "Signature Goji Girl Crew Socks",
-    "Goji Massage Ball",
-    "Buttery-soft PlayYard Baby Onesie (3–6 months)",
-    "Clinician-formulated Roots² Postpartum Blend",
+    "1 x Signature Goji Girl Crew Socks",
+    "1 x Goji Massage Ball for Everyday Muscle Relief",
+    "1 x Buttery-soft PlayYard Baby Onesie (3–6 months)",
+    "1 x Clinician-formulated Roots² Postpartum Blend (60 capsules)",
   ],
   extra: {
     title: "A little more love",
-    text: "Enjoy exclusive perks from Goji and some of our favourite brands, including Mitera, cheak, The Needy Socks, Kex Society and more.",
+    text: "Exclusive perks from Goji, Mitera, cheak, The Needy Socks, Kex Society and more.",
   },
   notes: [
-    "Beautifully packed in our signature Goji Gift Box, with the option to include a personalised message.",
-    "For a new mum, a mum-to-be, or a little self-love.",
+    "Beautifully gift-boxed with the option to include a personalised message.",
   ],
   price: "$199",
   wasPrice: "$249",
   priceNote: "Christmas special",
+  detail: "Complimentary delivery within Singapore",
   banner: "New: Christmas 2026 Special - $199 The Goji Mama Postpartum Gift Box",
   status: "buy",
   physical: true,
   giftMessage: true,
+  deliverable: true,
   photo: {
     src: "/photos/shop/gift-box-postpartum.webp",
     alt: "The Goji Mama postpartum gift box from Goji in Singapore, a mother and baby gift set: Goji Girl crew socks, a Goji massage ball, a PlayYard baby onesie and Roots² Postpartum Blend in a kraft gift box.",
