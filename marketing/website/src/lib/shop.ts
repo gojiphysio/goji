@@ -146,6 +146,9 @@ export interface ShopFeature {
   detail?: string;
   status: ShopStatus;
   photo: { src: string; alt: string };
+  /** Site-wide announcement bar above the header, linking to this feature.
+   *  Omit to hide the bar; it also goes when SEASONAL is set to undefined. */
+  banner?: string;
 }
 
 export const SEASONAL: ShopFeature | undefined = {
@@ -174,6 +177,7 @@ export const SEASONAL: ShopFeature | undefined = {
   price: "$199",
   wasPrice: "$249",
   priceNote: "Christmas special",
+  banner: "New: Christmas 2026 Special - $199 The Goji Mama Postpartum Gift Box",
   status: "buy",
   physical: true,
   giftMessage: true,
