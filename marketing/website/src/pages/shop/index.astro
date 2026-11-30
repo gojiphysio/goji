@@ -18,9 +18,17 @@ import Section from "../../components/Section.astro";
 import Button from "../../components/Button.astro";
 import PetalPhoto from "../../components/watercolor/PetalPhoto.astro";
 import Bloom from "../../components/watercolor/Bloom.astro";
-import { SEASONAL, SHOP, VOUCHER_AMOUNTS, priceCents, shopBackend } from "../../lib/shop.ts";
+import { DELIVERY_FEE, SEASONAL, SHOP, VOUCHER_AMOUNTS, priceCents, shopBackend } from "../../lib/shop.ts";
+import FormField from "../../components/booking/FormField.astro";
 
 const { api, sandbox } = shopBackend();
+
+// Keys the cart treats as physical (fulfilment step) and gift-message items.
+const physicalKeys = [
+  ...SHOP.filter((c) => c.physical).flatMap((c) => c.options.flatMap((o) => (o.variants ?? [o]).map((v) => v.key))),
+  ...(SEASONAL?.physical ? [SEASONAL.key] : []),
+];
+const giftKeys = SEASONAL?.giftMessage ? [SEASONAL.key] : [];
 
 const buyable = SHOP.flatMap((c) =>
   c.options.flatMap((o) =>
@@ -278,7 +286,8 @@ const schema = {
     </div>
   </div>
 
-  <dialog class="cart" data-cart data-api={api} aria-labelledby="cart-title">
+  <dialog class="cart" data-cart data-api={api} data-physical={JSON.stringify(physicalKeys)}
+    data-gift={JSON.stringify(giftKeys)} data-fee={DELIVERY_FEE * 100} aria-labelledby="cart-title">
     <div class="cart__head">
       <h2 id="cart-title" class="cart__title">Your cart</h2>
       <button type="button" class="cart__close" data-cart-close aria-label="Close cart">×</button>
@@ -290,9 +299,51 @@ const schema = {
     )}
     <ul class="cart__lines" data-cart-lines></ul>
     <p class="cart__empty" data-cart-empty>Your cart is empty.</p>
+    <form class="fulfil" data-fulfil hidden novalidate>
+      <fieldset class="fulfil__pick" data-fulfil-pick>
+        <legend class="fulfil__legend">How would you like to receive your order?</legend>
+        <label class="fulfil__opt">
+          <input class="visually-hidden" type="radio" name="method" value="pickup" required />
+          <span class="fulfil__card">
+            <span class="fulfil__head"><span>Pick Up</span><span class="fulfil__price">Free</span></span>
+            <span class="fulfil__desc">Complimentary collection at Goji, Lentor Modern. Your order will be ready for collection within 3–5 working days. We'll notify you via WhatsApp once it's ready.</span>
+          </span>
+        </label>
+        <label class="fulfil__opt">
+          <input class="visually-hidden" type="radio" name="method" value="delivery" required />
+          <span class="fulfil__card">
+            <span class="fulfil__head"><span>Delivery</span><span class="fulfil__price">+${DELIVERY_FEE}</span></span>
+            <span class="fulfil__desc">Delivery within Singapore within 3–5 working days.</span>
+          </span>
+        </label>
+        <p class="fulfil__error" data-pick-error role="alert" hidden>Choose Pick Up or Delivery.</p>
+      </fieldset>
+      <fieldset class="fulfil__fields" data-delivery hidden disabled>
+        <legend class="fulfil__legend">Delivery details</legend>
+        <label class="fulfil__check">
+          <input type="checkbox" name="recipient_is_buyer" data-is-recipient />
+          <span>I am the recipient</span>
+        </label>
+        <p class="fulfil__hint" data-recipient-hint hidden>We'll use the name and mobile number you give at payment.</p>
+        <fieldset class="fulfil__group" data-recipient>
+          <FormField id="f-rname" name="recipient_name" label="Recipient's full name" required autocomplete="off" />
+          <FormField id="f-rphone" name="recipient_phone" label="Recipient's mobile number" type="tel" inputmode="tel" required autocomplete="off" placeholder="8123 4567" />
+        </fieldset>
+        <FormField id="f-street" name="street" label="Street address" required autocomplete="address-line1" placeholder="Block and street name" />
+        <div class="fulfil__row">
+          <FormField id="f-unit" name="unit" label="Unit number (if any)" autocomplete="address-line2" placeholder="#05-12" />
+          <FormField id="f-postal" name="postal" label="Postal code" required inputmode="numeric" autocomplete="postal-code" placeholder="786001" />
+        </div>
+        <FormField id="f-instr" name="instructions" label="Delivery instructions (optional)" textarea />
+      </fieldset>
+      <fieldset class="fulfil__fields" data-gift-fields hidden disabled>
+        <FormField id="f-gift" name="gift_message" label="Gift message (optional)" textarea placeholder="We'll include it with your gift box." />
+      </fieldset>
+    </form>
     <div class="cart__foot">
+      <p class="cart__fee" data-cart-fee hidden><span>Delivery</span> <span>${DELIVERY_FEE}</span></p>
       <p class="cart__total"><span>Total</span> <strong data-cart-total></strong></p>
-      <p class="cart__note">Pay by card or PayNow. Socks are collected at the clinic. Gift boxes can be collected or delivered: add your address at checkout.</p>
+      <p class="cart__note">Pay by card or PayNow.</p>
       <p class="cart__error" data-cart-error hidden>
         Checkout didn't open. Please try again, or message us on WhatsApp and we'll sort it out.
       </p>
@@ -330,9 +381,42 @@ const schema = {
   };
   const same = (a: Line, key: string, amount?: number) => a.key === key && a.amount === amount;
 
+  // --- Fulfilment: physical items need Pick Up or Delivery; the fee is shown
+  // here, but the server prices it.
+  const PHYSICAL: string[] = JSON.parse(dlg.dataset.physical || "[]");
+  const GIFT: string[] = JSON.parse(dlg.dataset.gift || "[]");
+  const FEE = Number(dlg.dataset.fee || 0);
+  const form = dlg.querySelector<HTMLFormElement>("[data-fulfil]")!;
+  const delivery = form.querySelector<HTMLFieldSetElement>("[data-delivery]")!;
+  const giftBox = form.querySelector<HTMLFieldSetElement>("[data-gift-fields]")!;
+  const recipient = form.querySelector<HTMLFieldSetElement>("[data-recipient]")!;
+  const isRecipient = form.querySelector<HTMLInputElement>("[data-is-recipient]")!;
+  const method = () => form.querySelector<HTMLInputElement>('input[name="method"]:checked')?.value;
+  const hasPhysical = () => cart.some((l) => PHYSICAL.includes(l.key));
+  const delivering = () => hasPhysical() && method() === "delivery";
+  const show = (el: HTMLFieldSetElement, on: boolean) => { el.hidden = !on; el.disabled = !on; };
+  function syncFulfil() {
+    const phys = hasPhysical();
+    form.hidden = !phys && !cart.some((l) => GIFT.includes(l.key));
+    form.querySelector<HTMLElement>("[data-fulfil-pick]")!.hidden = !phys;
+    show(delivery, delivering());
+    show(recipient, delivering() && !isRecipient.checked);
+    form.querySelector<HTMLElement>("[data-recipient-hint]")!.hidden = !isRecipient.checked;
+    show(giftBox, cart.some((l) => GIFT.includes(l.key)));
+    if (method()) form.querySelector<HTMLElement>("[data-pick-error]")!.hidden = true;
+  }
+  form.addEventListener("change", () => { syncFulfil(); render(); });
+  form.addEventListener("input", (e) => {
+    const err = (e.target as HTMLElement).closest(".field")?.querySelector<HTMLElement>(".field__error");
+    if (err) err.hidden = true;
+  });
+
   function render() {
+    syncFulfil();
     const count = cart.reduce((n, l) => n + l.qty, 0);
-    const total = cart.reduce((n, l) => n + l.cents * l.qty, 0);
+    const fee = delivering() ? FEE : 0;
+    const total = cart.reduce((n, l) => n + l.cents * l.qty, 0) + fee;
+    dlg.querySelector<HTMLElement>("[data-cart-fee]")!.hidden = !fee;
     bar.hidden = count === 0;
     document.querySelectorAll("[data-cart-count]").forEach((el) => (el.textContent = `${count} item${count === 1 ? "" : "s"}`));
     document.querySelectorAll("[data-cart-total]").forEach((el) => (el.textContent = money(total)));
@@ -398,9 +482,51 @@ const schema = {
   dlg.addEventListener("click", (e) => { if (e.target === dlg) dlg.close(); }); // backdrop
 
   const checkout = dlg.querySelector<HTMLButtonElement>("[data-cart-checkout]")!;
+  // Field checks on the site (the server checks again). Returns the first bad field.
+  function invalid(): HTMLElement | null {
+    form.querySelectorAll<HTMLElement>(".field__error").forEach((e) => (e.hidden = true));
+    if (hasPhysical() && !method()) {
+      const e = form.querySelector<HTMLElement>("[data-pick-error]")!;
+      e.hidden = false;
+      return e;
+    }
+    if (!delivering()) return null;
+    const rules: [string, (v: string) => boolean, string][] = [
+      ["recipient_name", (v) => !!v.trim(), "Enter the recipient's full name."],
+      ["recipient_phone", (v) => /^(\+?65)?[3689]\d{7}$/.test(v.replace(/[\s()-]/g, "")), "Enter a Singapore mobile number, e.g. 8123 4567."],
+      ["street", (v) => !!v.trim(), "Enter the street address."],
+      ["postal", (v) => /^\d{6}$/.test(v.replace(/\s/g, "")), "Enter a 6-digit postal code."],
+    ];
+    for (const [name, ok, msg] of rules) {
+      const input = form.elements.namedItem(name) as HTMLInputElement | null;
+      if (!input || input.matches(":disabled") || ok(input.value)) continue;
+      const e = input.closest(".field")?.querySelector<HTMLElement>(".field__error");
+      if (e) { e.textContent = msg; e.hidden = false; }
+      return input;
+    }
+    return null;
+  }
+
+  const val = (name: string) => ((form.elements.namedItem(name) as HTMLInputElement | null)?.value || "").trim();
+  function fulfilmentData() {
+    if (!delivering()) return { method: method() };
+    return {
+      method: "delivery",
+      recipient_is_buyer: isRecipient.checked,
+      ...(isRecipient.checked ? {} : { recipient_name: val("recipient_name"), recipient_phone: val("recipient_phone") }),
+      street: val("street"), unit: val("unit"), postal: val("postal"), instructions: val("instructions"),
+    };
+  }
+
   checkout.addEventListener("click", async () => {
     const err = dlg.querySelector<HTMLElement>("[data-cart-error]")!;
     err.hidden = true;
+    const bad = invalid();
+    if (bad) {
+      bad.scrollIntoView({ block: "center", behavior: "smooth" });
+      if (bad instanceof HTMLInputElement) bad.focus({ preventScroll: true });
+      return;
+    }
     checkout.disabled = true;
     try {
       let ref: string | undefined;
@@ -408,7 +534,12 @@ const schema = {
       const r = await fetch(`${dlg.dataset.api}/api/shop/checkout`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ items: cart.map(({ key, qty, amount }) => ({ key, qty, amount })), ref }),
+        body: JSON.stringify({
+          items: cart.map(({ key, qty, amount }) => ({ key, qty, amount })),
+          ref,
+          ...(hasPhysical() ? { fulfilment: fulfilmentData() } : {}),
+          ...(giftBox.disabled ? {} : { gift_message: val("gift_message") }),
+        }),
       });
       const d = await r.json();
       if (!r.ok || !d.url) throw new Error(d.code || "checkout");
@@ -632,6 +763,33 @@ const schema = {
     border-radius: var(--radius-pill);
     font-weight: var(--weight-semibold);
   }
+
+  /* Fulfilment step inside the cart. */
+  .fulfil { display: flex; flex-direction: column; gap: var(--space-5); margin-top: var(--space-5); }
+  .fulfil[hidden], .fulfil [hidden] { display: none; }
+  .fulfil fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+  .fulfil__pick { display: flex; flex-direction: column; gap: var(--space-2); }
+  .fulfil__fields, .fulfil__group { display: flex; flex-direction: column; gap: var(--space-4); }
+  .fulfil__legend { padding: 0; margin-bottom: var(--space-3); font-weight: var(--weight-semibold); font-size: var(--fs-body); }
+  .fulfil__opt { position: relative; display: block; cursor: pointer; }
+  .fulfil__card {
+    display: flex; flex-direction: column; gap: var(--space-1);
+    padding: var(--space-3) var(--space-4);
+    border: 1.5px solid var(--color-border); border-radius: var(--radius-md);
+    background: var(--bg-content);
+  }
+  .fulfil__opt input:checked + .fulfil__card { border-color: var(--color-primary); background: var(--blush); }
+  .fulfil__opt input:focus-visible + .fulfil__card { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+  .fulfil__head { display: flex; justify-content: space-between; gap: var(--space-3); font-weight: var(--weight-semibold); }
+  .fulfil__price { white-space: nowrap; }
+  .fulfil__desc { color: var(--text-muted); font-size: var(--fs-small); line-height: var(--lh-body); }
+  .fulfil__error { margin: 0; color: var(--color-primary); font-size: var(--fs-small); }
+  .fulfil__check { display: flex; align-items: center; gap: var(--space-2); cursor: pointer; font-weight: var(--weight-medium); }
+  .fulfil__check input { width: 1.15rem; height: 1.15rem; padding: 0; accent-color: var(--color-primary); }
+  .fulfil__hint { margin: calc(-1 * var(--space-2)) 0 0; color: var(--text-muted); font-size: var(--fs-small); }
+  .fulfil__row { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); }
+  .cart__fee { display: flex; justify-content: space-between; margin: 0 0 var(--space-2); color: var(--text-muted); }
+  .cart__fee[hidden] { display: none; }
 
   /* Cart: a bar pinned to the bottom of the shop while it has items. */
   .cart-bar {

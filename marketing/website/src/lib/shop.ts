@@ -37,6 +37,10 @@ export function priceCents(price?: string): number | undefined {
 
 export const VOUCHER_AMOUNTS = [50, 100, 150, 200, 300, 500];
 
+/** Flat delivery fee (SGD), once per order. Display only: the booking service
+ *  (shop.py DELIVERY_FEE_CENTS) prices it. */
+export const DELIVERY_FEE = 20;
+
 export type ShopStatus = "buy" | "ask" | "soon";
 
 /** A buyable version of a product card (e.g. grip or non-grip sole). */
@@ -72,6 +76,8 @@ export interface ShopOption {
 }
 
 export interface ShopCollection {
+  /** Physical goods: the cart asks Pick Up or Delivery. */
+  physical?: boolean;
   /** Labels and hints for the group switch, in order (first is selected). */
   groups?: { id: string; label: string; hint?: string }[];
   id: string;
@@ -104,6 +110,10 @@ export interface ShopFeature {
   included?: { bold?: string; text: string }[];
   /** Short lines after the list. */
   notes?: string[];
+  /** Physical goods: the cart asks Pick Up or Delivery. */
+  physical?: boolean;
+  /** The cart offers an optional gift message when this is in it. */
+  giftMessage?: boolean;
   price: string;
   detail?: string;
   status: ShopStatus;
@@ -133,8 +143,10 @@ export const SEASONAL: ShopFeature | undefined = {
     "The perfect gift for a new mum, a mum-to-be or yourself.",
   ],
   price: "$199",
-  detail: "Collect in clinic or home delivery",
+  detail: "Pick up in clinic or delivery",
   status: "buy",
+  physical: true,
+  giftMessage: true,
   photo: {
     src: "/photos/shop/gift-box-postpartum.webp",
     alt: "The Goji Mama postpartum gift box from Goji in Singapore, a mother and baby gift set: Goji Girl crew socks, a Goji massage ball, a PlayYard baby onesie and Roots² Postpartum Blend in a kraft gift box.",
@@ -144,13 +156,14 @@ export const SEASONAL: ShopFeature | undefined = {
 export const SHOP: ShopCollection[] = [
   {
     id: "goji-gang-merch",
+    physical: true,
     title: "Goji Gang socks",
-    lead: "Crew socks with our two favourite berries on the cuff, with a grip sole for Pilates or non-grip for every day. Collect them at the clinic on your next visit.",
+    lead: "Crew socks with our two favourite berries on the cuff, with a grip sole for Pilates or non-grip for every day. Pick them up at the clinic or have them delivered.",
     options: [
       {
         key: "socks-girl",
         name: "Goji Girl Socks",
-        detail: "One pair, collect at the clinic",
+        detail: "One pair",
         status: "buy",
         blurb:
           "Strut it, Goji Girl! Cream and cherry-red crew socks featuring our very own Pilates-loving Goji Girl.",
@@ -167,7 +180,7 @@ export const SHOP: ShopCollection[] = [
       {
         key: "socks-gang",
         name: "Goji Gang Socks",
-        detail: "One pair, collect at the clinic",
+        detail: "One pair",
         status: "buy",
         blurb:
           "Squat it, Goji Gang! Oat and cocoa crew socks featuring our effortlessly cool Goji Gang.",

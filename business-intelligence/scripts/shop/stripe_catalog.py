@@ -40,12 +40,14 @@ HERE = Path(__file__).resolve().parent
 #   SHOP_SITE=http://localhost:4232 python3 stripe_catalog.py --apply
 SITE = os.environ.get("SHOP_SITE", "https://www.gojiphysio.com").rstrip("/")
 
-# Shown above the Pay button on every link.
-SUBMIT_MESSAGE = (
-    "By paying you agree to Goji's shop terms (gojiphysio.com/terms). "
-    "We'll WhatsApp you within one working day to arrange your first session "
-    "or your collection."
-)
+# Shown above the Pay button, by item kind (same wording as the cart checkout in
+# booking/shop.py). A Payment Link has no fulfilment step, so merch bought
+# through one is collected in clinic.
+SUBMIT_MESSAGES = {
+    "merch": "Orders are fulfilled within 3–5 working days upon successful payment.",
+    "package": "We'll be in touch via WhatsApp within one working day to arrange your purchase.",
+    "voucher": "We'll be in touch via WhatsApp within one working day to arrange your purchase.",
+}
 
 # Checkout fields per item kind (Stripe allows up to 3). Phone and email are
 # always collected, so these only cover what the front desk needs for Plato.
@@ -54,8 +56,6 @@ CUSTOM_FIELDS = {
     "voucher": [{"key": "recipient", "label": "Recipient's name", "optional": True}],
     "merch": [],
 }
-# Items with "delivery": true ask for an optional address (blank = collect).
-DELIVERY_FIELD = [{"key": "delivery", "label": "Home delivery address", "optional": True}]
 
 
 def _flatten(data, prefix=""):
@@ -132,9 +132,9 @@ def link_params(item: dict, price_id: str) -> dict:
         "custom_fields": [
             {"key": f["key"], "label": {"type": "custom", "custom": f["label"]},
              "type": "text", "optional": f["optional"]}
-            for f in CUSTOM_FIELDS[item["kind"]] + (DELIVERY_FIELD if item.get("delivery") else [])
+            for f in CUSTOM_FIELDS[item["kind"]]
         ],
-        "custom_text": {"submit": {"message": SUBMIT_MESSAGE}},
+        "custom_text": {"submit": {"message": SUBMIT_MESSAGES[item["kind"]]}},
         "after_completion": after_completion(item),
         "metadata": {"goji_key": item["key"], "goji_price": price_id},
     }

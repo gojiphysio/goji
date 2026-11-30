@@ -20,6 +20,14 @@ Plato mapping (POST /invoice, items_others if any, /invoice/payment, /finalize):
     it is billed as a named "other" line at the paid price.
   - payment: mode SHOP_PLATO_PAYMENT_MODE ("Stripe"), ref = PaymentIntent id.
 
+Fulfilment (cart checkouts): an order with physical items (socks, gift box)
+must pick Pick Up or Delivery on the site before Stripe. Delivery adds one flat
+DELIVERY_FEE line per order, priced here, never by the browser. The choice,
+recipient, address, instructions and any gift message ride on the Checkout
+Session's metadata (validated in fulfilment_meta), so they come back with the
+paid session and go on the Plato invoice notes and the team email. The team
+email is sent once per payment (PaymentIntent metadata `goji_notified`).
+
 Safety switches (env):
   SHOP_PLATO_DRY_RUN  default "1": read Plato, log every write, write nothing.
   SHOP_TEST_PATIENT   name of the Plato patient every test-mode (livemode=false)
@@ -53,6 +61,8 @@ from datetime import datetime, timedelta, timezone
 
 import requests
 
+from . import mailer
+
 log = logging.getLogger("booking.shop")
 
 STRIPE_API = "https://api.stripe.com/v1"
@@ -63,9 +73,21 @@ WEBHOOK_TOLERANCE_S = 300
 PRICE_CACHE_S = 300
 MAX_QTY = 10
 VOUCHER_MIN, VOUCHER_MAX = 50, 2000  # SGD, same bounds as the voucher Payment Link
-SUBMIT_MESSAGE = ("By paying you agree to Goji's shop terms (gojiphysio.com/terms). "
-                  "We'll WhatsApp you within one working day to arrange your sessions, "
-                  "voucher or collection.")
+# Physical items get a fulfilment step; everything else (sessions, vouchers) is a service.
+PHYSICAL_PREFIXES = ("socks-", "gift-box-")
+GIFT_KEYS = {"gift-box-postpartum"}          # these carts may add a gift message
+DELIVERY_FEE_CENTS = 2000                    # flat, once per delivered order
+DELIVERY_KEY = "delivery"
+# Footer under Stripe's Pay button, by what the order holds.
+SUBMIT_MESSAGES = {
+    "physical": "Orders are fulfilled within 3–5 working days upon successful payment.",
+    "service": "We'll be in touch via WhatsApp within one working day to arrange your purchase.",
+    "mixed": ("We'll be in touch via WhatsApp within one working day regarding your purchased "
+              "services. Physical products are fulfilled within 3–5 working days."),
+}
+# Set once the Shop & Purchase Policy page is published; adds a link to the footer.
+POLICY_URL = os.environ.get("SHOP_POLICY_URL", "").strip()
+MAX_GIFT_MESSAGE = 300
 _price_cache: tuple[float, dict] | None = None
 
 _locks: dict[str, threading.Lock] = {}
@@ -131,10 +153,12 @@ class StripeClient:
                 if key and prod.get("active", True) and pr.get("unit_amount") is not None \
                         and pr.get("currency") == "sgd" and not (out.get(key) or {}).get("price"):
                     out[key] = {"price": pr["id"], "amount": pr["unit_amount"], "product": prod["id"],
-                                "name": prod.get("name")}
+                                "name": prod.get("name"),
+                                "plato_item": (prod.get("metadata") or {}).get("plato_item")}
                 elif key and prod.get("active", True) and pr.get("custom_unit_amount"):
                     out.setdefault(key, {"price": None, "amount": None, "product": prod["id"],
-                                         "name": prod.get("name")})
+                                         "name": prod.get("name"),
+                                         "plato_item": (prod.get("metadata") or {}).get("plato_item")})
             if not page.get("has_more"):
                 break
             params = [p for p in params if p[0] != "starting_after"] + [("starting_after", page["data"][-1]["id"])]
@@ -148,8 +172,11 @@ class StripeClient:
         return r.json()
 
     def tag_payment(self, payment_intent_id: str, invoice_id: str) -> None:
+        self.tag(payment_intent_id, {"plato_invoice_id": invoice_id})
+
+    def tag(self, payment_intent_id: str, meta: dict[str, str]) -> None:
         r = self.s.post(f"{STRIPE_API}/payment_intents/{payment_intent_id}",
-                        data={"metadata[plato_invoice_id]": invoice_id},
+                        data={f"metadata[{k}]": v for k, v in meta.items()},
                         timeout=self.timeout)
         r.raise_for_status()
 
@@ -183,20 +210,41 @@ def order_from_session(sess: dict) -> dict:
     if isinstance(pi, str):
         pi = {"id": pi, "metadata": {}}
     cust = sess.get("customer_details") or {}
+    meta = sess.get("metadata") or {}
+    collected = ((sess.get("collected_information") or {}).get("individual_name") or "").strip()
     fields = {f.get("key"): (f.get("text") or {}).get("value")
               for f in sess.get("custom_fields") or []}
     items = []
     for li in (sess.get("line_items") or {}).get("data", []):
         price = li.get("price") or {}
         product = price.get("product") or {}
-        meta = product.get("metadata") or {} if isinstance(product, dict) else {}
+        pmeta = product.get("metadata") or {} if isinstance(product, dict) else {}
         items.append({
             "name": li.get("description") or (product.get("name") if isinstance(product, dict) else ""),
             "qty": li.get("quantity") or 1,
             "amount": (li.get("amount_total") or 0) / 100,
-            "plato_item": meta.get("plato_item") or None,
-            "key": meta.get("goji_key") or price.get("lookup_key"),
+            "plato_item": pmeta.get("plato_item") or None,
+            "key": pmeta.get("goji_key") or price.get("lookup_key"),
         })
+    name = collected or cust.get("name") or ""
+    phone = local_phone(cust.get("phone"))
+    keys = [i["key"] or "" for i in items if i["key"] != DELIVERY_KEY]
+    otype = meta.get("order_type") or order_type(keys)
+    fulfilment = None
+    if otype in ("physical", "mixed"):
+        method = meta.get("fulfilment") or "pickup"   # Payment Link orders: collect in clinic
+        fulfilment = {"method": method}
+        if method == "delivery":
+            to_buyer = meta.get("recipient_is_buyer") == "1"
+            fulfilment.update({
+                "recipient_is_buyer": to_buyer,
+                "recipient_name": name if to_buyer else meta.get("recipient_name", ""),
+                "recipient_phone": phone if to_buyer else meta.get("recipient_phone", ""),
+                "street": meta.get("address_street", ""),
+                "unit": meta.get("address_unit", ""),
+                "postal": meta.get("address_postal", ""),
+                "instructions": meta.get("delivery_instructions", ""),
+            })
     return {
         "session_id": sess["id"],
         "livemode": bool(sess.get("livemode")),
@@ -204,13 +252,34 @@ def order_from_session(sess: dict) -> dict:
         "payment_intent": pi.get("id"),
         "plato_invoice_id": (pi.get("metadata") or {}).get("plato_invoice_id"),
         "total": (sess.get("amount_total") or 0) / 100,
-        "name": cust.get("name") or "",
+        "notified": (pi.get("metadata") or {}).get("goji_notified") == "1",
+        "name": name,
         "email": (cust.get("email") or "").strip().lower(),
-        "phone": local_phone(cust.get("phone")),
+        "phone": phone,
         "attendee": fields.get("attendee") or fields.get("recipient") or "",
-        "delivery": (fields.get("delivery") or "").strip(),
+        "order_type": otype,
+        "fulfilment": fulfilment,
+        "gift_message": meta.get("gift_message", ""),
         "items": items,
     }
+
+
+def fulfilment_lines(order: dict) -> list[str]:
+    """Human-readable fulfilment details, for the Plato notes and the team email."""
+    f = order.get("fulfilment")
+    out = []
+    if f and f["method"] == "pickup":
+        out.append("PICK UP at Goji, Lentor Modern")
+    elif f:
+        addr = ", ".join(x for x in (f.get("street"), f.get("unit") and f"#{f['unit'].lstrip('#')}",
+                                     f.get("postal") and f"Singapore {f['postal']}") if x)
+        who = "the buyer" if f.get("recipient_is_buyer") else "recipient"
+        out.append(f"DELIVER TO {f.get('recipient_name')} ({who}, {f.get('recipient_phone')}): {addr}")
+        if f.get("instructions"):
+            out.append(f"Delivery instructions: {f['instructions']}")
+    if order.get("gift_message"):
+        out.append(f"Gift message: {order['gift_message']}")
+    return out
 
 
 def invoice_payload(order: dict, patient_id: str) -> tuple[dict, list[dict], dict]:
@@ -228,8 +297,7 @@ def invoice_payload(order: dict, patient_id: str) -> tuple[dict, list[dict], dic
     notes = f"Website shop order {order['session_id']}{tag}"
     if order["attendee"]:
         notes += f". Attending/recipient: {order['attendee']}"
-    if order.get("delivery"):
-        notes += f". DELIVER TO: {order['delivery']}"
+    notes += "".join(f". {line}" for line in fulfilment_lines(order))
     body = {
         "patient_id": patient_id,
         "date": datetime.now(SGT).strftime("%Y-%m-%d"),
@@ -312,31 +380,102 @@ def _check_doctor(plato, invoice_id: str, want: str) -> None:
                         "plato_doctor")
 
 
-# Items we deliver if the buyer ticks the optional address field (else collected at the clinic).
-DELIVERABLE = {"gift-box-postpartum"}
-DELIVERY_LABEL = "Home delivery address"
+def is_physical(key: str) -> bool:
+    return key.startswith(PHYSICAL_PREFIXES)
+
+
+def order_type(keys: list[str]) -> str:
+    phys = [is_physical(k) for k in keys]
+    return "physical" if phys and all(phys) else ("mixed" if any(phys) else "service")
+
+
+def _sg_phone(raw: str) -> str | None:
+    """'+65 9123 4567' / '91234567' -> '91234567'; None if not a Singapore number."""
+    d = re.sub(r"[\s()-]", "", raw or "")
+    d = d[3:] if d.startswith("+65") else (d[2:] if d.startswith("65") and len(d) == 10 else d)
+    return d if re.fullmatch(r"[3689]\d{7}", d) else None
+
+
+def _text(v, limit: int) -> str:
+    """One trimmed line of buyer text, control characters dropped."""
+    t = re.sub(r"[\x00-\x1f\x7f]+", " ", str(v or "")).strip()
+    return re.sub(r" {2,}", " ", t)[:limit]
+
+
+def fulfilment_meta(keys: list[str], fulfilment, gift_message) -> dict[str, str]:
+    """Validate the site's fulfilment step for this cart; return the Checkout
+    Session metadata to store with the order. Raises ShopError(bad_request)."""
+    otype = order_type(keys)
+    meta = {"order_type": otype}
+    if otype != "service":
+        f = fulfilment if isinstance(fulfilment, dict) else {}
+        method = f.get("method")
+        if method not in ("pickup", "delivery"):
+            raise ShopError("choose pick up or delivery", "bad_request")
+        meta["fulfilment"] = method
+        if method == "delivery":
+            to_buyer = bool(f.get("recipient_is_buyer"))
+            street, unit = _text(f.get("street"), 200), _text(f.get("unit"), 20)
+            postal = re.sub(r"\s", "", str(f.get("postal") or ""))
+            if not street:
+                raise ShopError("street address required", "bad_request")
+            if not re.fullmatch(r"\d{6}", postal):
+                raise ShopError("postal code must be 6 digits", "bad_request")
+            meta.update({"recipient_is_buyer": "1" if to_buyer else "0",
+                         "address_street": street, "address_postal": postal})
+            if unit:
+                meta["address_unit"] = unit
+            if not to_buyer:
+                name, phone = _text(f.get("recipient_name"), 100), _sg_phone(str(f.get("recipient_phone") or ""))
+                if not name:
+                    raise ShopError("recipient name required", "bad_request")
+                if not phone:
+                    raise ShopError("recipient mobile must be a Singapore number", "bad_request")
+                meta.update({"recipient_name": name, "recipient_phone": phone})
+            instructions = _text(f.get("instructions"), 300)
+            if instructions:
+                meta["delivery_instructions"] = instructions
+    gift = _text(gift_message, MAX_GIFT_MESSAGE) if any(k in GIFT_KEYS for k in keys) else ""
+    if gift:
+        meta["gift_message"] = gift
+    return meta
+
+
+def submit_message(otype: str) -> str:
+    msg = SUBMIT_MESSAGES[otype]
+    if POLICY_URL:
+        msg += f" By paying you agree to our [Shop & Purchase Policy]({POLICY_URL})."
+    return msg
 
 
 def checkout_params(cart: list[dict], prices: dict[str, dict], origin: str,
-                    client_ref: str | None = None) -> list[tuple[str, str]]:
+                    client_ref: str | None = None, fulfilment=None,
+                    gift_message=None) -> list[tuple[str, str]]:
     """Stripe Checkout Session form params for a cart of {key, qty[, amount]}.
-    Fixed-price items use their synced Price; a gift voucher carries the amount
-    the buyer chose (SGD, bounded) as inline price_data on the voucher product."""
+    Every line is inline price_data: the amount comes from the item's synced
+    Stripe Price (or the bounded voucher amount), the name is the product name
+    alone (so Checkout shows no SKU description), and the metadata carries the
+    goji key and Plato item for invoicing. Delivery adds one flat fee line."""
     if not cart or len(cart) > 20:
         raise ShopError("empty or oversized cart", "bad_request")
+    keys = [str(line.get("key") or "") for line in cart]
+    meta = fulfilment_meta(keys, fulfilment, gift_message)
     params: list[tuple[str, str]] = [
         ("mode", "payment"),
         ("success_url", f"{origin}/shop/thanks/?session_id={{CHECKOUT_SESSION_ID}}"),
         ("cancel_url", f"{origin}/shop/"),
+        ("name_collection[individual][enabled]", "true"),
+        ("name_collection[individual][optional]", "false"),
         ("phone_number_collection[enabled]", "true"),
-        ("custom_text[submit][message]", SUBMIT_MESSAGE),
+        ("custom_text[submit][message]", submit_message(meta["order_type"])),
         ("payment_intent_data[description]", "Goji website shop"),
     ]
+    params += [(f"metadata[{k}]", v) for k, v in meta.items()]
     if client_ref and re.fullmatch(r"[A-Za-z0-9_-]{1,200}", client_ref):
         params.append(("client_reference_id", client_ref))
-    kinds = set()
-    for n, line in enumerate(cart):
-        key = str(line.get("key") or "")
+    has_voucher = False
+    n = 0
+    for n, (key, line) in enumerate(zip(keys, cart)):
         try:
             qty = int(line.get("qty", 1))
         except (TypeError, ValueError):
@@ -346,42 +485,49 @@ def checkout_params(cart: list[dict], prices: dict[str, dict], origin: str,
         p = prices.get(key)
         if not p:
             raise ShopError(f"unknown item {key}", "bad_request")
-        pre = f"line_items[{n}]"
         if p["price"]:
-            params += [(f"{pre}[price]", p["price"]), (f"{pre}[quantity]", str(qty))]
+            cents = p["amount"]
         else:  # voucher: buyer-chosen amount
+            has_voucher = True
             try:
                 amount = int(line.get("amount") or 0)
             except (TypeError, ValueError):
                 amount = 0
             if not VOUCHER_MIN <= amount <= VOUCHER_MAX:
                 raise ShopError("voucher amount out of range", "bad_request")
-            params += [(f"{pre}[price_data][currency]", "sgd"),
-                       (f"{pre}[price_data][product]", p["product"]),
-                       (f"{pre}[price_data][unit_amount]", str(amount * 100)),
-                       (f"{pre}[quantity]", str(qty))]
-        kinds.add("voucher" if not p["price"] else ("package" if key.startswith(("pp-", "cpsc-")) else "merch"))
-    # Up to 3 custom fields; only ask what the front desk needs for Plato.
-    fields = []
-    if any(str(line.get("key") or "") in DELIVERABLE for line in cart):
-        fields.append(("delivery", DELIVERY_LABEL, "true"))
-    if "package" in kinds:
-        fields.append(("attendee", "Your name", "false"))
-    if "voucher" in kinds:
-        fields.append(("recipient", "Voucher recipient's name", "true"))
-    for i, (k, label, optional) in enumerate(fields):
-        params += [(f"custom_fields[{i}][key]", k), (f"custom_fields[{i}][type]", "text"),
-                   (f"custom_fields[{i}][label][type]", "custom"),
-                   (f"custom_fields[{i}][label][custom]", label),
-                   (f"custom_fields[{i}][optional]", optional)]
+            cents = amount * 100
+        params += _line(n, p.get("name") or key, cents, qty, key, p.get("plato_item"))
+    if meta.get("fulfilment") == "delivery":
+        params += _line(n + 1, "Delivery (Singapore)", DELIVERY_FEE_CENTS, 1, DELIVERY_KEY, None)
+    # The purchaser's name, email and mobile are Stripe's own fields; only a
+    # voucher asks one more thing.
+    if has_voucher:
+        params += [("custom_fields[0][key]", "recipient"), ("custom_fields[0][type]", "text"),
+                   ("custom_fields[0][label][type]", "custom"),
+                   ("custom_fields[0][label][custom]", "Voucher recipient's name"),
+                   ("custom_fields[0][optional]", "true")]
     return params
 
 
+def _line(n: int, name: str, cents: int, qty: int, key: str, plato_item) -> list[tuple[str, str]]:
+    pre = f"line_items[{n}]"
+    out = [(f"{pre}[price_data][currency]", "sgd"),
+           (f"{pre}[price_data][unit_amount]", str(int(cents))),
+           (f"{pre}[price_data][product_data][name]", name),
+           (f"{pre}[price_data][product_data][metadata][goji_key]", key),
+           (f"{pre}[quantity]", str(qty))]
+    if plato_item:
+        out.append((f"{pre}[price_data][product_data][metadata][plato_item]", plato_item))
+    return out
+
+
 def create_checkout(cart: list[dict], origin: str, client_ref: str | None = None,
-                    stripe: StripeClient | None = None) -> str:
+                    stripe: StripeClient | None = None, fulfilment=None,
+                    gift_message=None) -> str:
     """Returns the Stripe Checkout URL for a cart."""
     stripe = stripe or StripeClient()
-    sess = stripe.create_session(checkout_params(cart, stripe.prices(), origin, client_ref))
+    sess = stripe.create_session(checkout_params(cart, stripe.prices(), origin, client_ref,
+                                                 fulfilment, gift_message))
     log.info("shop checkout %s: %s", sess.get("id"), [(c.get("key"), c.get("qty")) for c in cart])
     return sess["url"]
 
@@ -389,6 +535,18 @@ def create_checkout(cart: list[dict], origin: str, client_ref: str | None = None
 def _lock(session_id: str) -> threading.Lock:
     with _locks_guard:
         return _locks.setdefault(session_id, threading.Lock())
+
+
+def _notify_once(order: dict, stripe: StripeClient) -> None:
+    """Email the team about a paid order, once per payment: the flag on the
+    PaymentIntent is set only after the email went out (caller holds the lock)."""
+    if order["notified"] or not order["payment_intent"]:
+        return
+    if mailer.send_admin_shop_email(order, fulfilment_lines(order)):
+        try:
+            stripe.tag(order["payment_intent"], {"goji_notified": "1"})
+        except Exception:
+            log.exception("shop %s: notified but could not flag the payment", order["session_id"])
 
 
 def fulfil(session_id: str, plato, stripe: StripeClient | None = None) -> dict:
@@ -401,9 +559,11 @@ def fulfil(session_id: str, plato, stripe: StripeClient | None = None) -> dict:
     with _lock(session_id):
         order = order_from_session(stripe.session(session_id))
         base = {"session_id": session_id, "livemode": order["livemode"], "total": order["total"],
-                "items": [i["name"] for i in order["items"]]}
+                "items": [i["name"] for i in order["items"]], "order_type": order["order_type"],
+                "fulfilment": (order["fulfilment"] or {}).get("method")}
         if not order["paid"]:
             return {**base, "status": "unpaid"}
+        _notify_once(order, stripe)
         if order["plato_invoice_id"]:
             return {**base, "status": "already", "invoice_id": order["plato_invoice_id"]}
 

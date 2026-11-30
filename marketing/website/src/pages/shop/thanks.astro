@@ -4,8 +4,10 @@
  * (after_completion redirect, `?item=<key>&session_id=cs_...`). Noindexed and
  * out of the sitemap. The script hands the session id to the booking service
  * (POST /api/shop/confirm), which re-checks it with Stripe and invoices it in
- * Plato. The page reads the same whatever that call returns: the Stripe webhook
- * is the backstop, and the buyer has already paid.
+ * Plato. Its reply says what the order held (order_type: physical | service |
+ * mixed, and fulfilment: pickup | delivery), which picks the message below. If
+ * the call fails the general line stays: the Stripe webhook is the backstop, and
+ * the buyer has already paid.
  */
 import BaseLayout from "../../layouts/BaseLayout.astro";
 import Section from "../../components/Section.astro";
@@ -23,12 +25,9 @@ const { api } = shopBackend();
   searchable={false}
 >
   <Section tone="linen" narrow>
-    <h1>Thank you!</h1>
-    <p class="thanks">
-      Payment confirmed. We'll WhatsApp you within one working day to
-      book your first session, send your voucher code or arrange collection.
-    </p>
-    <p class="thanks">If you'd like to get started sooner, message us now.</p>
+    <h1>Thank you for shopping with Goji!</h1>
+    <p class="thanks" data-thanks-msg>Payment confirmed. We'll be in touch via WhatsApp.</p>
+    <p class="thanks">Questions about your order? Message us on WhatsApp.</p>
     <Button slug={CTA.whatsapp.slug} variant="whatsapp">{CTA.whatsapp.label}</Button>
     <p class="thanks thanks--ref" data-order-ref data-api={api} hidden></p>
   </Section>
@@ -48,6 +47,20 @@ const { api } = shopBackend();
     })
       .then((r) => r.json())
       .then((d) => {
+        const msg = document.querySelector<HTMLElement>("[data-thanks-msg]");
+        const goods = d?.fulfilment === "delivery"
+          ? "Your order will be delivered within 3–5 working days."
+          : "Your order will be ready for collection within 3–5 working days. We'll WhatsApp you once it's ready.";
+        const services = "We'll be in touch via WhatsApp within one working day to arrange your purchase.";
+        const text = {
+          physical: goods,
+          service: services,
+          mixed: `We'll be in touch via WhatsApp within one working day regarding your purchased services. ${
+            d?.fulfilment === "delivery"
+              ? "Your physical items will be delivered within 3–5 working days."
+              : "Your physical items will be ready for collection within 3–5 working days, and we'll WhatsApp you once they're ready."}`,
+        }[d?.order_type as string];
+        if (msg && text) msg.textContent = text;
         const el = document.querySelector<HTMLElement>("[data-order-ref]");
         if (!el || !d) return;
         const ref = `Order reference: ${sid.slice(-8).toUpperCase()}`;
