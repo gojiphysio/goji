@@ -109,7 +109,7 @@ export const SEASONAL: ShopFeature | undefined = {
   title: "Post-partum gift box",
   lead: "For a new mum, with a little something for the baby.",
   blurb:
-    "The first months with a newborn are a lot of holding, a lot of rocking and not much sleep. This box is for the mum who's doing all of it. We pack each one by hand.",
+    "The first months with a newborn are a lot of holding, a lot of rocking and not much sleep. This box is for the mum who's doing all of it.",
   included: [
     "PlayYard sleepsuit for the baby",
     "roots² post partum blend, 60 capsules",
