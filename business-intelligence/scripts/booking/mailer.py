@@ -5,6 +5,8 @@ Sent via Gmail SMTP as hello@gojiphysio.com (Google Workspace) using an app
 password from Secret Manager:
   - send_admin_booking_email:    internal heads-up to the clinic (hello@).
   - send_customer_booking_email: confirmation to the person who booked.
+  - send_admin_shop_email / send_customer_shop_email: paid website-shop order,
+    to the clinic and the buyer's order confirmation.
   - send_admin_reschedule_email: clinic notice when the WhatsApp assistant
     moves an appointment.
 
@@ -190,6 +192,73 @@ def send_admin_shop_email(order: dict, fulfilment_lines: list[str]) -> bool:
         return True
     except Exception as e:
         log.warning("admin shop email failed: %s", e)
+        return False
+
+
+SHOP_POLICY_LINK = "https://www.gojiphysio.com/policies/#shop"
+
+
+def send_customer_shop_email(order: dict, ref: str, next_steps: list[str]) -> bool:
+    """Order confirmation to the buyer of a paid website-shop order. Returns True
+    only if it was sent, so the caller can flag the payment exactly once."""
+    to = (order.get("email") or "").strip()
+    if not SMTP_PASS:
+        log.info("SMTP not configured (no GMAIL_APP_PASSWORD); skipping customer shop email")
+        return False
+    if not to:
+        return False
+    try:
+        name = (order.get("name") or "there").split()[0]
+        test = "" if order.get("livemode") else "[TEST] "
+        msg = EmailMessage()
+        msg["Subject"] = f"{test}Your Goji order {ref} is confirmed"
+        msg["From"] = formataddr((FROM_NAME, SMTP_USER))
+        msg["To"] = to
+        msg["Reply-To"] = SMTP_USER
+        greeting = f"Hi {name},"
+        intro = "Thank you for shopping with Goji! Your payment is confirmed. Here's your order:"
+        details = [(f"{i['qty']} x {i['name']}", f"${i['amount']:.2f}") for i in order["items"]]
+        details += [("Total paid", f"${order['total']:.2f}"), ("Order reference", ref)]
+        if order.get("attendee"):
+            details.append(("Voucher for", order["attendee"]))
+        f = order.get("fulfilment") or {}
+        if f.get("method") == "pickup":
+            details.append(("Collection", "Goji, Lentor Modern"))
+        elif f.get("method") == "delivery":
+            addr = ", ".join(x for x in (f.get("street"), f.get("unit") and f"#{f['unit'].lstrip('#')}",
+                                         f.get("postal") and f"Singapore {f['postal']}") if x)
+            details += [("Deliver to", f.get("recipient_name") or ""), ("Address", addr)]
+        if order.get("gift_message"):
+            details.append(("Gift message", order["gift_message"]))
+        wa_intro = "Questions about your order? Reply to this email or message us on WhatsApp:"
+        signoff = ["The Goji Physiotherapy team",
+                   "1 Lentor Central, #01-13, Lentor Modern, Singapore 788887"]
+        lines = [greeting, "", intro, "",
+                 *(_row(a, b) if len(a) < 18 else f"{a}: {b}" for a, b in details), ""]
+        lines += [*next_steps, "", wa_intro, f"  {WHATSAPP_LINK}", "",
+                  f"Our Shop & Purchase Policy: {SHOP_POLICY_LINK}", "",
+                  "Thank you,", *signoff]
+        msg.set_content("\n".join(lines))
+        rows = "".join(
+            f'<tr><td style="padding:2px 16px 2px 0;vertical-align:top">{escape(a)}</td>'
+            f'<td style="padding:2px 0;vertical-align:top">{escape(b)}</td></tr>'
+            for a, b in details)
+        wa = escape(WHATSAPP_LINK)
+        html = (
+            '<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;'
+            'line-height:1.5;color:#222">'
+            f"<p>{escape(greeting)}</p><p>{escape(intro)}</p>"
+            '<table role="presentation" cellspacing="0" cellpadding="0" '
+            f'style="border-collapse:collapse;font-size:14px">{rows}</table>'
+            + "".join(f"<p>{escape(x)}</p>" for x in next_steps)
+            + f'<p>{escape(wa_intro)}<br><a href="{wa}">{wa}</a></p>'
+            f'<p>Our <a href="{SHOP_POLICY_LINK}">Shop &amp; Purchase Policy</a>.</p>'
+            f"<p>Thank you,<br>{'<br>'.join(escape(x) for x in signoff)}</p></div>")
+        msg.add_alternative(html, subtype="html")
+        _send(msg, "customer shop", order["session_id"])
+        return True
+    except Exception as e:
+        log.warning("customer shop email failed: %s", e)
         return False
 
 

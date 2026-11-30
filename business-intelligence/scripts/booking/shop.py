@@ -26,7 +26,8 @@ DELIVERY_FEE line per order, priced here, never by the browser. The choice,
 recipient, address, instructions and any gift message ride on the Checkout
 Session's metadata (validated in fulfilment_meta), so they come back with the
 paid session and go on the Plato invoice notes and the team email. The team
-email is sent once per payment (PaymentIntent metadata `goji_notified`).
+email is sent once per payment (PaymentIntent metadata `goji_notified`), and so
+is the buyer's order confirmation email (`goji_customer_notified`).
 
 Safety switches (env):
   SHOP_PLATO_DRY_RUN  default "1": read Plato, log every write, write nothing.
@@ -260,6 +261,7 @@ def order_from_session(sess: dict) -> dict:
         "plato_invoice_id": (pi.get("metadata") or {}).get("plato_invoice_id"),
         "total": (sess.get("amount_total") or 0) / 100,
         "notified": (pi.get("metadata") or {}).get("goji_notified") == "1",
+        "customer_notified": (pi.get("metadata") or {}).get("goji_customer_notified") == "1",
         "name": name,
         "email": (cust.get("email") or "").strip().lower(),
         "phone": phone,
@@ -548,16 +550,47 @@ def _lock(session_id: str) -> threading.Lock:
         return _locks.setdefault(session_id, threading.Lock())
 
 
+def order_ref(session_id: str) -> str:
+    """The short order reference the thanks page shows: last 8 of the session id."""
+    return session_id[-8:].upper()
+
+
+def next_steps(order: dict) -> list[str]:
+    """What happens next, for the buyer's confirmation email (mirrors the
+    thanks page, shop/thanks.astro)."""
+    f = order.get("fulfilment") or {}
+    goods = ("Your order will be delivered within 3–5 working days."
+             if f.get("method") == "delivery" else
+             "Your order will be ready for collection at Goji, Lentor Modern within "
+             "3–5 working days. We'll let you know when it's ready.")
+    services = "We'll be in touch within 3–5 working days to arrange your purchase."
+    otype = order.get("order_type")
+    if otype == "physical":
+        return [goods]
+    if otype == "mixed":
+        return [services.replace("your purchase", "your sessions or vouchers"), goods]
+    return [services]
+
+
 def _notify_once(order: dict, stripe: StripeClient) -> None:
-    """Email the team about a paid order, once per payment: the flag on the
-    PaymentIntent is set only after the email went out (caller holds the lock)."""
-    if order["notified"] or not order["payment_intent"]:
+    """Email the team, and the buyer their order confirmation, once per payment
+    each: a flag on the PaymentIntent is set only after that email went out
+    (caller holds the lock), so a failed send is retried on the next call."""
+    if not order["payment_intent"]:
         return
-    if mailer.send_admin_shop_email(order, fulfilment_lines(order)):
-        try:
-            stripe.tag(order["payment_intent"], {"goji_notified": "1"})
-        except Exception:
-            log.exception("shop %s: notified but could not flag the payment", order["session_id"])
+    sends = []
+    if not order["notified"]:
+        sends.append(("goji_notified", lambda: mailer.send_admin_shop_email(order, fulfilment_lines(order))))
+    if not order.get("customer_notified") and order.get("email"):
+        sends.append(("goji_customer_notified", lambda: mailer.send_customer_shop_email(
+            order, order_ref(order["session_id"]), next_steps(order))))
+    for flag, send in sends:
+        if send():
+            try:
+                stripe.tag(order["payment_intent"], {flag: "1"})
+            except Exception:
+                log.exception("shop %s: emailed (%s) but could not flag the payment",
+                              order["session_id"], flag)
 
 
 def fulfil(session_id: str, plato, stripe: StripeClient | None = None) -> dict:

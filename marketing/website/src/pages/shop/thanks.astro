@@ -26,7 +26,7 @@ const { api } = shopBackend();
 >
   <Section tone="linen" narrow>
     <h1>Thank you for shopping with Goji!</h1>
-    <p class="thanks" data-thanks-msg>Payment confirmed. We'll be in touch via WhatsApp.</p>
+    <p class="thanks" data-thanks-msg>Payment confirmed. Your order confirmation is on its way to your email.</p>
     <p class="thanks">Questions about your order? Message us on WhatsApp.</p>
     <Button slug={CTA.whatsapp.slug} variant="whatsapp">{CTA.whatsapp.label}</Button>
     <p class="thanks thanks--ref" data-order-ref data-api={api} hidden></p>
@@ -51,17 +51,17 @@ const { api } = shopBackend();
         const msg = document.querySelector<HTMLElement>("[data-thanks-msg]");
         const goods = d?.fulfilment === "delivery"
           ? "Your order will be delivered within 3–5 working days."
-          : "Your order will be ready for collection within 3–5 working days. We'll WhatsApp you once it's ready.";
-        const services = "We'll be in touch via WhatsApp within 3–5 working days to arrange your purchase.";
+          : "Your order will be ready for collection within 3–5 working days. We'll let you know once it's ready.";
+        const services = "We'll be in touch within 3–5 working days to arrange your purchase.";
         const text = {
           physical: goods,
           service: services,
-          mixed: `We'll be in touch via WhatsApp within 3–5 working days regarding your purchased services. ${
+          mixed: `We'll be in touch within 3–5 working days regarding your purchased services. ${
             d?.fulfilment === "delivery"
               ? "Your physical items will be delivered within 3–5 working days."
-              : "Your physical items will be ready for collection within 3–5 working days, and we'll WhatsApp you once they're ready."}`,
+              : "Your physical items will be ready for collection within 3–5 working days, and we'll let you know once they're ready."}`,
         }[d?.order_type as string];
-        if (msg && text) msg.textContent = text;
+        if (msg && text) msg.textContent = `${text} We've emailed your order confirmation.`;
         const el = document.querySelector<HTMLElement>("[data-order-ref]");
         if (!el || !d) return;
         const ref = `Order reference: ${sid.slice(-8).toUpperCase()}`;
