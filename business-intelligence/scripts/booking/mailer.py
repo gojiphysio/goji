@@ -162,8 +162,9 @@ def send_admin_reschedule_email(result: dict, req: dict) -> None:
         old = f"{result['old_date']} {result['old_time']}"
         new = f"{result['new_date']} {result['new_time']}"
         msg = EmailMessage()
-        msg["Subject"] = (f"Rescheduled via WhatsApp assistant — {result['service']} "
-                          f"({old} → {new})")
+        who = result.get("patient_name") or ""
+        msg["Subject"] = (f"Rescheduled via WhatsApp assistant — {who + ', ' if who else ''}"
+                          f"{result['service']} ({old} → {new})")
         msg["From"] = SMTP_USER
         msg["To"] = ADMIN_TO
         cc = result.get("clinician_email")
@@ -172,6 +173,7 @@ def send_admin_reschedule_email(result: dict, req: dict) -> None:
         lines = [
             "Rescheduled via WhatsApp assistant.",
             "",
+            _row("Patient", result.get("patient_name") or "(not on the appointment)"),
             _row("Service", result["service"]),
             _row("Clinician", result["clinician_name"]),
             _row("Was", f"{old} (SGT)"),
@@ -197,7 +199,9 @@ def send_admin_cancel_email(result: dict, req: dict) -> None:
     try:
         when = f"{result['date']} {result['time']}"
         msg = EmailMessage()
-        msg["Subject"] = f"Cancelled via WhatsApp assistant — {result['service']} ({when})"
+        who = result.get("patient_name") or ""
+        msg["Subject"] = (f"Cancelled via WhatsApp assistant — {who + ', ' if who else ''}"
+                          f"{result['service']} ({when})")
         msg["From"] = SMTP_USER
         msg["To"] = ADMIN_TO
         cc = result.get("clinician_email")
@@ -206,6 +210,7 @@ def send_admin_cancel_email(result: dict, req: dict) -> None:
         lines = [
             "Cancelled via WhatsApp assistant (24 hours' notice or more, so no fee).",
             "",
+            _row("Patient", result.get("patient_name") or "(not on the appointment)"),
             _row("Service", result["service"]),
             _row("Clinician", result["clinician_name"]),
             _row("Was", f"{when} (SGT)"),

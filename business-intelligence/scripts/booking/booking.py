@@ -561,6 +561,13 @@ def _find_appointment(plato, day: date, time_: str, patient_id: str,
     return matches[0]
 
 
+def _patient_name(appt: dict) -> str:
+    """Who the appointment is for, for the clinic email. Plato puts the
+    patient's name in the appointment title (ours and staff-made alike: 98% of
+    patient-linked appointments, Oct-Nov 2026), so read it from there."""
+    return " ".join(str(appt.get("title") or "").split())
+
+
 def reschedule_appointment(plato, req: dict, *, now: datetime | None = None,
                            dry_run: bool = False) -> dict:
     """Move one existing appointment to a new date/time: same clinician, same
@@ -652,6 +659,7 @@ def reschedule_appointment(plato, req: dict, *, now: datetime | None = None,
         "clinician_id": cid,
         "clinician_name": CLINICIANS[cid]["name"],
         "clinician_email": CLINICIANS[cid].get("email"),
+        "patient_name": _patient_name(appt),
         "service": svc["title"],
         "old_date": old_day.isoformat(),
         "old_time": old_time,
@@ -730,6 +738,7 @@ def cancel_appointment(plato, req: dict, *, now: datetime | None = None,
         "clinician_id": cid,
         "clinician_name": CLINICIANS[cid]["name"],
         "clinician_email": CLINICIANS[cid].get("email"),
+        "patient_name": _patient_name(appt),
         "service": service,
         "date": day.isoformat(),
         "time": time_,
