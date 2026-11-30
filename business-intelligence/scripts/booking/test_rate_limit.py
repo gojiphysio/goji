@@ -34,11 +34,16 @@ def _book(c, ip="1.2.3.4", **over):
 
 
 def test_same_phone_is_capped_per_day(client, monkeypatch):
+    """A patient can book a whole course; the 11th booking in a day is refused."""
     _ok(monkeypatch)
-    assert _book(client, ip="1.1.1.1").status_code == 200
-    assert _book(client, ip="2.2.2.2", email="b@example.com").status_code == 200
+    for i in range(app_mod.BOOKINGS_PER_CONTACT_DAY):
+        assert _book(client, ip=f"1.1.1.{i}", email=f"{i}@example.com").status_code == 200
     r = _book(client, ip="3.3.3.3", email="c@example.com")
     assert r.status_code == 429 and r.get_json()["code"] == "rate_limited"
+
+
+def test_cap_is_ten_by_default():
+    assert app_mod.BOOKINGS_PER_CONTACT_DAY == 10
 
 
 def test_one_shared_ip_is_not_capped(client, monkeypatch):

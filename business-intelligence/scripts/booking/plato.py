@@ -8,12 +8,13 @@ jobs. Read helpers are safe; write helpers (`create_appointment`,
 """
 from __future__ import annotations
 
+import json
 import logging
 import os
 import threading
 import time
 from collections import deque
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 
 import requests
 
@@ -118,6 +119,98 @@ def _is_leave_title(title: str) -> bool:
     return any(keyword in title_lower for keyword in LEAVE_KEYWORDS)
 
 
+# Plato's `recur` field on a repeating entry. Seen live (2026-11, the fortnightly
+# "Clinical Meeting" and "Team Learning" on `-all-`):
+#   {"freq": 2, "interval": 2, "days": ["TU"], "until": 20261229,
+#    "ex": [20260707, ...]}
+# freq 2 = weekly; `interval` counts weeks from the week (Mon-Sun) holding the
+# series' first starttime; `until` is inclusive; `ex` are skipped dates. Plato
+# answers a range query with the series' ONE row, still carrying the first
+# occurrence's starttime, whenever an occurrence falls in the range (and honours
+# `ex`). Reading that starttime as-is blocks only the first occurrence.
+_RECUR_WEEKLY = 2
+_RECUR_DAYS = {"MO": 0, "TU": 1, "WE": 2, "TH": 3, "FR": 4, "SA": 5, "SU": 6}
+
+
+def _recur_rule(row: dict) -> dict | None:
+    raw = row.get("recur")
+    if isinstance(raw, str):
+        try:
+            raw = json.loads(raw)
+        except ValueError:
+            return None
+    return raw if isinstance(raw, dict) and raw else None
+
+
+def _yyyymmdd(value) -> date | None:
+    try:
+        return datetime.strptime(str(value), "%Y%m%d").date()
+    except (TypeError, ValueError):
+        return None
+
+
+def _weekly_dates(first: date, rule: dict, lo: date, hi: date) -> list[date] | None:
+    """The dates in [lo, hi] a weekly `rule` starting `first` falls on, or None
+    if the rule isn't a weekly one we can read."""
+    if rule.get("freq") != _RECUR_WEEKLY:
+        return None
+    weekdays = {_RECUR_DAYS[d] for d in rule.get("days") or [] if d in _RECUR_DAYS}
+    try:
+        interval = max(int(rule.get("interval") or 1), 1)
+    except (TypeError, ValueError):
+        return None
+    if not weekdays:
+        return None
+    until = _yyyymmdd(rule.get("until")) if rule.get("until") else None
+    skipped = {d for d in (_yyyymmdd(x) for x in rule.get("ex") or []) if d}
+    week0 = first - timedelta(days=first.weekday())
+    out = []
+    d = max(lo, first)
+    last = min(hi, until) if until else hi
+    while d <= last:
+        if (d.weekday() in weekdays and d not in skipped
+                and (d - week0).days // 7 % interval == 0):
+            out.append(d)
+        d += timedelta(days=1)
+    return out
+
+
+def _expand_recurring(rows: list[dict], start_date: str, end_date: str) -> list[dict]:
+    """Replace each repeating entry's single row with one row per occurrence in
+    [start_date, end_date], so every reader (availability, the day-from-range
+    and snapshot filters on starttime) sees a block on the day it happens."""
+    lo, hi = date.fromisoformat(start_date), date.fromisoformat(end_date)
+    out: list[dict] = []
+    for row in rows:
+        rule = _recur_rule(row)
+        if rule is None:
+            out.append(row)
+            continue
+        try:
+            s = datetime.fromisoformat(row["starttime"])
+            e = datetime.fromisoformat(row["endtime"])
+        except (KeyError, TypeError, ValueError):
+            out.append(row)
+            continue
+        dates = _weekly_dates(s.date(), rule, lo, hi)
+        if dates is None:
+            if lo == hi:
+                # Plato only returns a series for a day it falls on, so a
+                # single-day answer places it even when we can't read the rule.
+                dates = [lo]
+            else:
+                log.warning("unreadable recur rule on %r (%s): blocking its first "
+                            "occurrence only", row.get("title"), row.get("recur"))
+                out.append(row)
+                continue
+        for d in dates:
+            occ_start = datetime.combine(d, s.time())
+            out.append({**row,
+                        "starttime": occ_start.isoformat(sep=" "),
+                        "endtime": (occ_start + (e - s)).isoformat(sep=" ")})
+    return out
+
+
 class PlatoError(RuntimeError):
     pass
 
@@ -162,6 +255,15 @@ def _normalise_booking_config(payload):
         if candidates:
             return candidates[0]
     return None
+
+
+def one_record(payload) -> dict | None:
+    """The record in Plato's answer to a read by id (`GET /patient/{id}`),
+    or None unless the answer holds exactly one record. Plato wraps the
+    record in a one-item list; a bare record is accepted too."""
+    if isinstance(payload, list):
+        payload = payload[0] if len(payload) == 1 else None
+    return payload if isinstance(payload, dict) else None
 
 
 class _RateLimiter:
@@ -437,6 +539,7 @@ class PlatoClient:
                                   {"start_date": start_date, "end_date": end_date},
                                   budget_s=SNAPSHOT_BUDGET_S)
         self._tidy_appointments(rows)
+        rows = _expand_recurring(rows, start_date, end_date)
         self._snapshot = (time.monotonic(), start_date, end_date, rows)
         # Bookings written while we paged may be missing from the pages we
         # read before them, so only forget days dirtied before we started.
@@ -497,7 +600,7 @@ class PlatoClient:
         else:
             rows = self._page_in_bulk(key, params)
         self._tidy_appointments(rows)
-        return rows
+        return _expand_recurring(rows, start_date, end_date)
 
     def _page_in_bulk(self, key: tuple[str, str], params: dict,
                       budget_s: float = PLATO_BULK_BUDGET_S) -> list[dict]:
@@ -647,8 +750,14 @@ class PlatoClient:
                 self._dirty_days[day] = now
         return r
 
-    def delete_appointment(self, appointment_id: str) -> dict:
+    def delete_appointment(self, appointment_id: str, days: tuple[str, ...] = ()) -> dict:
+        """Delete one appointment. `days` (YYYY-MM-DD) read live until the next
+        snapshot refresh, like `update_appointment`, so the freed slot shows."""
         r = self.delete(f"appointment/{appointment_id}")
         self._appts_cache.clear()
         self._partial.clear()
+        now = time.monotonic()
+        for day in days:
+            if day:
+                self._dirty_days[day] = now
         return r

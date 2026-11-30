@@ -554,3 +554,97 @@ def test_a_failed_refresh_keeps_the_old_snapshot_serving():
     p.calls.clear()
     assert len(p.appointments("2026-11-01", "2026-11-30")) == 3
     assert p.calls == []
+
+
+# --- repeating entries (Plato `recur`) --------------------------------------
+# Shapes copied from Plato's live answer (2026-11): one row per series, still
+# carrying the FIRST occurrence's starttime, returned for any range an
+# occurrence falls in. Reading starttime as-is blocked only 22 Jun, so the
+# fortnightly clinic-wide meeting was bookable on every later Tuesday.
+
+CLINICAL_MEETING = {
+    "_id": "f9211583", "title": "Clinical Meeting", "color": "-all-",
+    "starttime": "2026-06-22 16:00:00", "endtime": "2026-06-22 17:00:00",
+    "recur": '{"ex": [20260707, 20260818, 20261222, 20260929, 20261013, '
+             '20261110, 20261124], "days": ["TU"], "freq": 2, '
+             '"until": 20261229, "interval": 2}',
+}
+
+
+def _starts(rows):
+    return sorted(r["starttime"] for r in rows if r.get("title") == "Clinical Meeting")
+
+
+def test_a_repeating_entry_lands_on_the_day_it_occurs():
+    p = FakePlato([[dict(CLINICAL_MEETING)]])
+    rows = p.appointments("2026-12-08", "2026-12-08")
+    assert _starts(rows) == ["2026-12-08 16:00:00"]
+    assert rows[0]["endtime"] == "2026-12-08 17:00:00"
+    assert rows[0]["color"] == "-all-"
+
+
+TEAM_LEARNING = {
+    "_id": "3a514436", "title": "Team Learning", "color": "-all-",
+    "starttime": "2026-06-16 14:00:00", "endtime": "2026-06-16 15:00:00",
+    "recur": '{"ex": [20260630, 20260922, 20261006, 20261020, 20261117, '
+             '20261215], "days": ["TU"], "freq": 2, "until": 20261229, '
+             '"interval": 2}',
+}
+
+
+def test_a_month_gets_one_row_per_occurrence_minus_skipped_dates():
+    """Fortnightly Tuesdays counted from the week of the first occurrence. The
+    meeting: 1 + 15 Dec are off weeks, 22 Dec is skipped (`ex`). Team Learning
+    runs the other weeks: 15 Dec skipped, 29 Dec is `until` (inclusive)."""
+    p = FakePlato([[dict(CLINICAL_MEETING), dict(TEAM_LEARNING)]])
+    rows = p.appointments("2026-11-30", "2027-01-31")
+    assert _starts(rows) == ["2026-12-08 16:00:00"]
+    assert sorted(r["starttime"] for r in rows if r["title"] == "Team Learning") == [
+        "2026-12-01 14:00:00", "2026-12-29 14:00:00"]
+
+
+def test_occurrences_reach_the_day_lookup_from_a_cached_month():
+    p = FakePlato([[dict(CLINICAL_MEETING)]])
+    p.appointments("2026-12-01", "2026-12-31")
+    assert _starts(p.appointments("2026-12-08", "2026-12-08")) == ["2026-12-08 16:00:00"]
+    assert len(p.calls) == 1
+
+
+def test_occurrences_reach_the_snapshot():
+    p = FakePlato([[dict(CLINICAL_MEETING)], GOOD_CFG])
+    p.refresh_snapshot("2026-11-29", "2027-01-28")
+    assert _starts(p.appointments("2026-12-08", "2026-12-08")) == ["2026-12-08 16:00:00"]
+    assert _starts(p.appointments("2026-12-22", "2026-12-22")) == []
+
+
+def test_unreadable_rule_on_a_single_day_trusts_plato():
+    """Plato only returns a series for a day it falls on."""
+    odd = dict(CLINICAL_MEETING, recur='{"freq": 9}')
+    p = FakePlato([[odd]])
+    assert _starts(p.appointments("2026-12-08", "2026-12-08")) == ["2026-12-08 16:00:00"]
+
+
+def test_rows_without_a_rule_are_untouched():
+    plain = {"title": "Lunch", "starttime": "2026-12-08 13:00:00",
+             "endtime": "2026-12-08 14:00:00", "color": "green", "recur": "null"}
+    p = FakePlato([[dict(plain)]])
+    assert p.appointments("2026-12-08", "2026-12-08") == [plain]
+
+
+def test_the_repeating_meeting_blocks_every_clinician_end_to_end():
+    """Through the real client and derivation: a later occurrence of the
+    fortnightly `-all-` meeting takes the slots it overlaps."""
+    from datetime import date, datetime
+
+    from booking.availability import derive_availability
+
+    cfg = {"calendars": [{"id": "dDIjWJp", "rules": [{
+        "name": "Cheryl Long", "book_calendar": "blue",
+        "starttime": "09:00", "endtime": "12:00", "min_days": 1, "max_days": 365,
+        "restricted_days": [], "restricted_blocks": []}]}]}
+    meeting = dict(CLINICAL_MEETING, starttime="2026-06-22 10:00:00",
+                   endtime="2026-06-22 11:00:00")
+    p = FakePlato([cfg, [meeting]])
+    out = derive_availability(p, "physiotherapy", date(2026, 12, 8),
+                              now=datetime(2026, 12, 1, 9, 0))
+    assert out["cheryl-long"] == ["09:00", "11:00"]

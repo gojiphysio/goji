@@ -58,6 +58,10 @@ WA_WEBHOOK_URL_TOKEN = os.environ.get("WA_WEBHOOK_URL_TOKEN", "")
 KILL_SWITCH = _env_bool("WA_AGENT_KILL_SWITCH", False)
 # After a human (Chris) writes in a chat, the agent stays silent this long.
 HUMAN_IDLE_HANDBACK_S = int(os.environ.get("WA_AGENT_HUMAN_IDLE_S", str(24 * 3600)))
+# A chat paused because a person wrote in it goes back to the agent on the
+# customer's first message this long after that person's last message
+# (owner, 24 Nov 2026: 2 weeks). Deliberate pauses never lapse.
+HUMAN_PAUSE_S = int(os.environ.get("WA_AGENT_HUMAN_PAUSE_S", str(14 * 86400)))
 # Wait this long before sending, then re-check whether a human replied meanwhile.
 PRE_SEND_HOLD_S = float(os.environ.get("WA_AGENT_PRE_SEND_HOLD_S", "20"))
 # Wait this long after a customer message before calling the model, so a burst
@@ -68,6 +72,9 @@ DEBOUNCE_S = float(os.environ.get("WA_AGENT_DEBOUNCE_S", "6"))
 # model scores good replies 0.75-0.85, and links, numbers and booking actions
 # are checked in code whatever the score).
 MIN_CONFIDENCE = float(os.environ.get("WA_AGENT_MIN_CONFIDENCE", "0.7"))
+# Off-topic messages in a row before the chat goes quiet on the watch list
+# (paused, kept HOLD_DAYS; staff RESUME it if it was a real customer).
+OFF_TOPIC_LIMIT = int(os.environ.get("WA_AGENT_OFF_TOPIC_LIMIT", "3"))
 # "all" or "after_hours" (outside Mon-Sat 08:00-20:00 SGT, the clinic's hours).
 AGENT_HOURS = os.environ.get("WA_AGENT_HOURS", "all")
 
@@ -88,11 +95,21 @@ INTENT_POLICY: dict[str, str] = {
     # The agent moves the appointment itself (goji-booking /internal/reschedule)
     # after the customer confirms; Chris only hears about failures.
     "reschedule": "auto",
-    "cancel": "draft",
+    # Same for cancelling with 24 hours' notice or more (goji-booking
+    # /internal/cancel); inside 24 hours the fee is Chris's call, so
+    # policy.decide drafts it (owner, 24 Nov 2026).
+    "cancel": "auto",
     "billing": "draft",
     "clinical": "draft",
     "complaint": "draft",
     "urgent": "escalate",
+    # Symptoms getting worse that need seeing soon, short of a 995 red flag
+    # (harder to walk, spreading numbness or weakness): the agent shows calm,
+    # proportionate concern, says it's let the team know and offers the
+    # earliest slots, today's first, and
+    # Chris is pinged as it sends. The chat stays with the agent so it can book
+    # the slot they pick (owner, 24 Nov 2026).
+    "priority": "send_alert",
     "sensitive": "escalate",  # pregnancy loss, birth trauma, crises: agent goes quiet
     "human_requested": "escalate",
     "other": "draft",
@@ -101,6 +118,11 @@ INTENT_POLICY: dict[str, str] = {
     "person_check": "auto",
     # A photo: the agent can't see it, thanks them and says the team will look.
     "media_received": "auto",
+    # Wrong numbers, unrelated questions, attempts to misuse the chat: a short
+    # front-desk reply, whatever the confidence, and never a ping (owner,
+    # 23 Nov 2026). policy.decide handles it; OFF_TOPIC_LIMIT in a row pauses
+    # the chat on the watch list.
+    "off_topic": "auto",
 }
 INTENTS = tuple(INTENT_POLICY)
 
@@ -114,10 +136,13 @@ INTENTS = tuple(INTENT_POLICY)
 # Unset stage: today's INTENT_POLICY above, drafts and all, so tests and local
 # runs behave as before. A deployed service sets a stage.
 LEAVE = "leave"
+SEND_ALERT = "send_alert"  # reply goes out at once AND staff are pinged
+# Health flags: never left for Chris silently or drafted, in any stage.
+RED_FLAG_INTENTS = frozenset({"urgent", "priority"})
 SAFE_INTENTS = frozenset({"greeting", "faq", "pricing", "location_hours", "availability",
-                          "service_fit", "person_check", "media_received",
+                          "service_fit", "person_check", "media_received", "off_topic",
                           "booking"})  # direct booking on from day one (owner's call)
-STAGE2_EXTRA = frozenset({"existing_appointment", "reschedule"})
+STAGE2_EXTRA = frozenset({"existing_appointment", "reschedule", "cancel"})
 STAGES = (0, 1, 2, 3)
 
 
@@ -130,7 +155,7 @@ def stage_policy(stage: int | None) -> dict[str, str]:
         return {i: ("escalate" if r == "draft" else r) for i, r in INTENT_POLICY.items()}
     auto = SAFE_INTENTS | (STAGE2_EXTRA if stage == 2 else frozenset())
     off_list = LEAVE if stage == 0 else "escalate"
-    return {i: ("auto" if i in auto else "escalate" if i == "urgent" else off_list)
+    return {i: ("auto" if i in auto else INTENT_POLICY[i] if i in RED_FLAG_INTENTS else off_list)
             for i in INTENT_POLICY}
 
 
@@ -204,12 +229,33 @@ FEEDBACK_SECRET = os.environ.get("WA_AGENT_FEEDBACK_SECRET", "")
 TEST_SHOW_DRAFTS = os.environ.get("WA_AGENT_TEST_SHOW_DRAFTS", "") == "1"
 # Numbers allowed to send /reset from WhatsApp (E.164 digits, comma-separated).
 # Any number may on a local run (WA_AGENT_STATE=memory); never anyone else.
-# Appointment confirmations for website bookings, as an approved template
-# (goji_appointment_confirmed). Off until the template is approved on the
-# clinic's real number.
-CONFIRMATIONS = _env_bool("WA_AGENT_CONFIRMATIONS", False)
+# Appointment confirmations as an approved template (goji_appointment_confirmed,
+# approved on the clinic's number by 25 Nov 2026). On by default; what turns a
+# send on is goji-booking's `send_template: true` on the booking-confirmed
+# callback, which it sets only once its confirmation email is live
+# (CONFIRMATIONS_MODE=live), so the WhatsApp and email confirmations go live
+# together. This flag stays as the agent-side off switch.
+CONFIRMATIONS = _env_bool("WA_AGENT_CONFIRMATIONS", True)
 CONFIRM_TEMPLATE = os.environ.get("WA_AGENT_CONFIRM_TEMPLATE", "goji_appointment_confirmed")
-MAX_BUBBLES = int(os.environ.get("WA_AGENT_MAX_BUBBLES", "1"))  # 1 = one message per reply
+# The same confirmation with a "Registration form" button (button 0, its URL
+# ends in goji-booking's form token), for a patient who still owes Plato's
+# registration form. Empty = off: set it to goji_appointment_confirmed_form
+# once Meta approves it (submitted 25 Nov 2026). Until then those patients get
+# CONFIRM_TEMPLATE, and the form link in their email.
+CONFIRM_FORM_TEMPLATE = os.environ.get("WA_AGENT_CONFIRM_FORM_TEMPLATE", "")
+# Home visits get their own confirmation: the clinic ones end with
+# "📍 Lentor Modern" and a Get directions button (owner, 27 Nov 2026). Three
+# parameters (name, date and time, clinician), no service. Both submitted to
+# Meta 27 Nov 2026. Empty = not approved yet: a home visit then gets no
+# WhatsApp template (the confirmation email still goes), never the clinic one.
+CONFIRM_HOME_TEMPLATE = os.environ.get("WA_AGENT_CONFIRM_HOME_TEMPLATE", "")
+CONFIRM_HOME_FORM_TEMPLATE = os.environ.get("WA_AGENT_CONFIRM_HOME_FORM_TEMPLATE", "")
+# A long reply may go out as 2 WhatsApp messages, the way Chris writes (owner,
+# 24 Nov 2026). Capped because Meta bills each delivered service message past
+# 1,000 a month per number (since 1 Oct 2026); a reply under SPLIT_MIN_WORDS is
+# always one message.
+MAX_BUBBLES = int(os.environ.get("WA_AGENT_MAX_BUBBLES", "2"))  # 1 = one message per reply
+SPLIT_MIN_WORDS = int(os.environ.get("WA_AGENT_SPLIT_MIN_WORDS", "60"))
 TURBO_AT_START = os.environ.get("WA_AGENT_TURBO", "") == "1"  # local runs: start in /turbo
 TESTERS = frozenset(p.strip() for p in os.environ.get("WA_AGENT_TESTERS", "").split(",")
                     if p.strip())
@@ -230,7 +276,12 @@ BOOKING_DRY_RUN = _env_bool("WA_AGENT_BOOKING_DRY_RUN", True)
 BOOKING_SIMULATE = _env_bool("WA_AGENT_BOOKING_SIMULATE", False)  # local, no private route
 # Shared with goji-booking for /internal/book and /internal/booking-confirmed.
 INTERNAL_TOKEN = os.environ.get("WA_AGENT_INTERNAL_TOKEN", "")
-BOOKING_CONFIRM_WINDOW_S = 30 * 60  # a pending booking expires if not confirmed
+# Times offered (or a booking stated back) stay open to a yes for a day. It was
+# 30 minutes: a customer who waited on the team's answer to a clinical question
+# picked a time 32 minutes after the offer and wasn't booked (25 Nov 2026).
+# goji-booking checks the slot live when booking, so a stale pick is
+# `slot_taken` ("that time was just taken"), never a double booking.
+BOOKING_CONFIRM_WINDOW_S = 24 * 3600
 # Local tone testing only (needs WA_AGENT_STATE=memory): made-up patient
 # context for test numbers, JSON {"6591234567": {"returning": true,
 # "first_name": "Sarah", "next_appointment": null, "last_visit": "2026-10-02"}}.

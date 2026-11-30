@@ -74,6 +74,65 @@ def test_paediatrics_focus_excludes_claire():
     assert set(out) == {"cheryl-long", "kristy-ng"}
 
 
+def test_home_visit_is_cheryl_for_every_physio_focus():
+    # Home visits sit above the sub-type roster: Cheryl takes them all, even
+    # Women's Health, which she doesn't do in-clinic (was an empty calendar).
+    for focus in (None, "general", "womens-health", "paediatrics", "scoliosis", "others"):
+        out = derive_availability(StubPlato([], CFG_ALL), "physiotherapy", WED,
+                                  focus=focus, home=True, now=NOW)
+        assert set(out) == {"cheryl-long"}, focus
+        assert out["cheryl-long"], focus
+
+
+def test_womens_health_in_clinic_still_excludes_cheryl():
+    out = derive_availability(StubPlato([], CFG_ALL), "physiotherapy", WED,
+                              focus="womens-health", now=NOW)
+    assert set(out) == {"claire-ng", "kristy-ng"}
+
+
+def test_month_shading_has_womens_health_home_days():
+    days = derive_available_days(StubPlato([], CFG_ALL), "physiotherapy",
+                                 date(2026, 7, 15), date(2026, 7, 17),
+                                 focus="womens-health", home=True, now=NOW)
+    assert days
+
+
+def _home(appts, **kw):
+    # CFG: Cheryl 09:00-12:00; a 60-min visit needs 30 min travel either side.
+    return derive_availability(StubPlato(appts, CFG), "physiotherapy", WED,
+                               home=True, now=NOW, **kw)["cheryl-long"]
+
+
+def test_home_visit_travel_fits_the_working_day_at_both_ends():
+    # 09:00 has no room for travel-before; 11:00 would travel back until 12:30.
+    assert _home([]) == ["09:30", "10:00", "10:30"]
+
+
+def test_home_visit_needs_travel_before_clear():
+    # A booking ending 09:30 blocks a 09:30 visit (travel 09:00-09:30 overlaps)
+    # but a 10:00 visit fits exactly (travel 09:30-10:00).
+    appts = [{"color": "blue", "starttime": "2026-07-15 09:00:00",
+              "endtime": "2026-07-15 09:30:00"}]
+    assert _home(appts) == ["10:00", "10:30"]
+
+
+def test_home_visit_needs_travel_after_clear():
+    # A booking from 11:30 blocks a 10:30 visit (travel back 11:30-12:00) but a
+    # 10:00 visit fits exactly (visit to 11:00, travel back 11:00-11:30).
+    appts = [{"color": "blue", "starttime": "2026-07-15 11:30:00",
+              "endtime": "2026-07-15 12:00:00"}]
+    assert _home(appts) == ["09:30", "10:00"]
+
+
+def test_same_day_home_visit_lead_counts_from_travel():
+    # now 08:30 + 60 min lead = 09:30. In-clinic 10:00 is fine, but a 10:00 home
+    # visit means leaving at 09:30, which isn't after the lead time.
+    now = datetime(2026, 7, 15, 8, 30)
+    out = derive_availability(StubPlato([], CFG), "physiotherapy", WED,
+                              home=True, now=now, same_day_lead=60)
+    assert out["cheryl-long"] == ["10:30"]
+
+
 def test_free_day_gives_all_30min_starts():
     out = derive_availability(StubPlato([], CFG), "physiotherapy", WED, now=NOW)
     # 60-min appts, 30-min steps, window 09:00-12:00 -> last start 11:00.
@@ -575,3 +634,86 @@ def test_month_shading_skips_days_before_start_date(monkeypatch):
     days = derive_available_days(StubPlato([], _camille_cfg()), "private-pilates",
                                  date(2026, 7, 13), date(2026, 7, 17), now=NOW)
     assert days == ["2026-07-16", "2026-07-17"]
+
+
+def test_same_day_lead_opens_today_for_whatsapp_only():
+    # Plato's min_days=1 hides today from the website; the WhatsApp assistant
+    # (same_day_lead) sees today's slots from `lead` minutes after now.
+    now = datetime(2026, 7, 15, 9, 10)  # 09:10 on WED
+    plato = StubPlato([], CFG)
+    assert derive_availability(plato, "physiotherapy", WED, now=now).get("cheryl-long", []) == []
+    out = derive_availability(plato, "physiotherapy", WED, now=now, same_day_lead=60)
+    assert out["cheryl-long"] == ["10:30", "11:00"]  # 10:00 is under an hour away
+    out = derive_availability(plato, "physiotherapy", WED, now=now, same_day_lead=0)
+    assert out["cheryl-long"][0] == "09:30"  # booking re-check: only past times are out
+
+
+def test_same_day_lead_only_lifts_today():
+    # min_days still applies to other days (here min_days=2 hides tomorrow).
+    cfg = {"calendars": [{"id": "dDIjWJp", "rules": [{
+        "name": "Cheryl Long", "book_calendar": "blue", "starttime": "09:00",
+        "endtime": "12:00", "min_days": 2, "max_days": 365,
+        "restricted_days": [], "restricted_blocks": []}]}]}
+    out = derive_availability(StubPlato([], cfg), "physiotherapy", WED,
+                              now=NOW, same_day_lead=60)  # NOW is the day before WED
+    assert out.get("cheryl-long", []) == []
+
+
+def test_same_day_lead_in_the_month_summary():
+    now = datetime(2026, 7, 15, 9, 10)
+    plato = StubPlato([], CFG)
+    days = derive_available_days(plato, "physiotherapy", WED, WED, now=now)
+    assert days == []
+    days = derive_available_days(plato, "physiotherapy", WED, WED, now=now, same_day_lead=60)
+    assert days == [WED.isoformat()]
+
+
+# --- one-off extra working days (CLINICIAN_EXTRA_DAYS) ----------------------
+
+THU = date(2026, 7, 16)  # a Thursday
+
+
+def _claire_thu_off_cfg():
+    return {"calendars": [{"id": "dDIjWJp", "rules": [{
+        "name": "Claire Ng", "book_calendar": "6hpO",
+        "starttime": "08:00", "endtime": "20:00", "min_days": 1, "max_days": 365,
+        "restricted_days": ["Sun", "Thu"], "restricted_blocks": [],
+    }]}]}
+
+
+_CLAIRE_THU_1_TO_6 = {"claire-ng": [{"date": THU, "starttime": "13:00", "endtime": "18:00"}]}
+# The clinic marks the extra day with an all-day, patient-less block in Plato.
+_ALL_DAY_NOTE = {"color": "6hpO", "title": "Working from 1-6pm",
+                 "starttime": "2026-07-16 00:00:00", "endtime": "2026-07-17 00:00:00"}
+
+
+def test_extra_day_opens_a_day_off_with_its_own_hours(monkeypatch):
+    monkeypatch.setattr(availability, "CLINICIAN_EXTRA_DAYS", _CLAIRE_THU_1_TO_6)
+    out = derive_availability(StubPlato([_ALL_DAY_NOTE], _claire_thu_off_cfg()),
+                              "physiotherapy", THU, now=NOW)
+    assert out["claire-ng"] == ["13:00", "13:30", "14:00", "14:30", "15:00",
+                                "15:30", "16:00", "16:30", "17:00"]
+
+
+def test_extra_day_still_respects_real_bookings(monkeypatch):
+    monkeypatch.setattr(availability, "CLINICIAN_EXTRA_DAYS", _CLAIRE_THU_1_TO_6)
+    appt = {"color": "6hpO", "title": "Patient",
+            "starttime": "2026-07-16 14:00:00", "endtime": "2026-07-16 15:00:00"}
+    out = derive_availability(StubPlato([_ALL_DAY_NOTE, appt], _claire_thu_off_cfg()),
+                              "physiotherapy", THU, now=NOW)
+    assert "13:30" not in out["claire-ng"] and "14:30" not in out["claire-ng"]
+    assert "13:00" in out["claire-ng"] and "15:00" in out["claire-ng"]
+
+
+def test_extra_day_does_not_open_other_thursdays(monkeypatch):
+    monkeypatch.setattr(availability, "CLINICIAN_EXTRA_DAYS", _CLAIRE_THU_1_TO_6)
+    out = derive_availability(StubPlato([], _claire_thu_off_cfg()),
+                              "physiotherapy", date(2026, 7, 23), now=NOW)
+    assert out == {}
+
+
+def test_month_shading_includes_extra_day(monkeypatch):
+    monkeypatch.setattr(availability, "CLINICIAN_EXTRA_DAYS", _CLAIRE_THU_1_TO_6)
+    days = derive_available_days(StubPlato([_ALL_DAY_NOTE], _claire_thu_off_cfg()),
+                                 "physiotherapy", date(2026, 7, 15), date(2026, 7, 17), now=NOW)
+    assert "2026-07-16" in days

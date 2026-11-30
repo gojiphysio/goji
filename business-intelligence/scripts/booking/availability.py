@@ -24,6 +24,7 @@ from zoneinfo import ZoneInfo
 
 from .config import (
     CLINICIAN_AVAILABLE_FROM,
+    CLINICIAN_EXTRA_DAYS,
     CLINICIAN_RESTRICTED_BLOCKS,
     CLINICIANS,
     HOME_TRAVEL_MINUTES,
@@ -149,12 +150,13 @@ def derive_availability(
     home: bool = False,
     now: datetime | None = None,
     fresh: bool = False,
+    same_day_lead: int | None = None,
 ) -> dict[str, list[str]]:
     """Return {clinician_id: ["HH:MM", ...]} of free 30-min starts for `day`.
 
     `clinician_id` restricts to one clinician; `focus` (a physiotherapy sub-type)
     restricts to the clinicians who offer it (e.g. scoliosis -> Cheryl only);
-    `variant` specifies a duration variant (e.g. "30min" for paediatric physio);
+    `variant` specifies a duration variant (e.g. "40min" for paediatric physio);
     `home` restricts to the home-visit clinician and pads each slot with travel
     time on both sides. `now` (naive SGT) is injectable for testing; defaults to
     the current SGT time. `fresh` reads the day straight from Plato instead of
@@ -168,7 +170,8 @@ def derive_availability(
     raw_appts = plato.appointments(day.isoformat(), day.isoformat(), fresh=fresh)
     booked = _booked_by_calendar(raw_appts)
     return _derive_day(cfg, booked, service_id, day, clinician_id=clinician_id,
-                       focus=focus, variant=variant, home=home, now=now, _raw_appointments=raw_appts if _DIAG else None)
+                       focus=focus, variant=variant, home=home, now=now, same_day_lead=same_day_lead,
+                       _raw_appointments=raw_appts if _DIAG else None)
 
 
 def derive_available_days(
@@ -182,6 +185,7 @@ def derive_available_days(
     variant: str | None = None,
     home: bool = False,
     now: datetime | None = None,
+    same_day_lead: int | None = None,
 ) -> list[str]:
     """Return the sorted ISO dates in [start, end] with at least one free slot.
 
@@ -189,7 +193,7 @@ def derive_available_days(
     pick), so a visitor never has to click through empty dates. One appointments
     fetch covers the whole range — per-day fetches would blow Plato's 20 req/min
     budget for a single month view. `variant` specifies a duration variant if
-    applicable (e.g. "30min" for paediatric physio).
+    applicable (e.g. "40min" for paediatric physio).
     """
     # Config first — see derive_availability. It matters more here: a month is
     # 10+ paginated pages, so failing after that crawl wastes half of Plato's
@@ -202,7 +206,8 @@ def derive_available_days(
     while day <= end:
         avail = _derive_day(cfg, booked, service_id, day,
                             clinician_id=clinician_id, focus=focus, variant=variant, home=home,
-                            now=now, _raw_appointments=raw_appts if _DIAG else None)
+                            now=now, same_day_lead=same_day_lead,
+                            _raw_appointments=raw_appts if _DIAG else None)
         if any(avail.values()):
             out.append(day.isoformat())
         day += timedelta(days=1)
@@ -220,13 +225,14 @@ def _derive_day(
     variant: str | None = None,
     home: bool = False,
     now: datetime | None = None,
+    same_day_lead: int | None = None,
     _raw_appointments: list[dict] | None = None,
 ) -> dict[str, list[str]]:
     """The per-day core of derive_availability, on pre-fetched Plato data.
 
     `booked` may span more days than `day` (the range derivation fetches a whole
     month at once) — overlap checks only ever match same-day times. `variant`
-    specifies a duration variant if applicable (e.g. "30min" for paediatric physio).
+    specifies a duration variant if applicable (e.g. "40min" for paediatric physio).
 
     `_raw_appointments` is optionally passed for diagnostic logging only.
     """
@@ -263,6 +269,14 @@ def _derive_day(
     # provide this service (e.g. Cheryl removed from Clinical Pilates).
     service_clinicians = SERVICE_CLINICIANS.get(service_id)
 
+    # Home visits sit ABOVE the sub-type and service rosters: the home-visit
+    # clinician (Cheryl) takes every home visit, for every physio sub-type —
+    # including ones she's off in-clinic (e.g. Women's Health). Without this the
+    # two rules intersect to nobody and the calendar shows no dates.
+    if home:
+        focus_allowed = None
+        service_clinicians = None
+
     # Duration: use variant duration if provided and available, else base service duration.
     duration_min = svc["duration_min"]
     if variant and svc.get("variants", {}).get(variant):
@@ -277,6 +291,9 @@ def _derive_day(
     step = timedelta(minutes=slot_minutes)
     _now = now if now is not None else datetime.now(SGT).replace(tzinfo=None)
     today = _now.date()
+    # Earliest start today: now, or now + the lead time for a same-day slot.
+    same_day = same_day_lead is not None
+    earliest = _now + timedelta(minutes=same_day_lead or 0)
 
     def at(hhmm: str) -> datetime:
         h, m = (int(x) for x in hhmm.split(":"))
@@ -310,15 +327,18 @@ def _derive_day(
             if _DIAG:
                 log.info(f"  {cid}: not yet started (available from {CLINICIAN_AVAILABLE_FROM[cid]})")
             continue
-        if dow in (rule.get("restricted_days") or []):
+        extra = next((e for e in CLINICIAN_EXTRA_DAYS.get(cid, [])
+                      if e["date"] == day), None)
+        if extra is None and dow in (rule.get("restricted_days") or []):
             if _DIAG:
                 log.info(f"  {cid}: day-off ({dow})")
             continue
 
         # Booking must be at least `min_days` ahead (Plato's rule; 1 = no same-day)
         # and within `max_days`.
+        # `same_day_lead` lifts that for today only (the WhatsApp assistant).
         delta = (day - today).days
-        if delta < (rule.get("min_days") or 0):
+        if delta < (rule.get("min_days") or 0) and not (same_day and delta == 0):
             if _DIAG:
                 log.info(f"  {cid}: outside min_days window (delta={delta}, min={rule.get('min_days', 0)})")
             continue
@@ -341,6 +361,8 @@ def _derive_day(
                         at(meta["online_start"]) if meta.get("online_start") else at("00:00"))
         win_end = min(at(rule.get("endtime", "18:00")),
                       at(meta["online_end"]) if meta.get("online_end") else at("23:59"))
+        if extra is not None:  # one-off extra day: its hours replace the rule's
+            win_start, win_end = at(extra["starttime"]), at(extra["endtime"])
         # Merge Plato-provided restricted blocks with hard-coded clinician blocks
         blocks = [
             (at(b["starttime"]), at(b["endtime"]))
@@ -354,7 +376,13 @@ def _derive_day(
             for b in hard_blocks
             if b.get("day") == dow
         ])
-        taken = booked.get(color, []) + clinic_wide
+        own = booked.get(color, [])
+        if extra is not None:
+            # Drop the all-day note block that marks the extra day in Plato.
+            day_start = at("00:00")
+            own = [(s, e) for s, e in own
+                   if not (s <= day_start and e >= day_start + timedelta(days=1))]
+        taken = own + clinic_wide
         if cid in REFORMER_CLINICIANS:
             taken = taken + reformer_busy
 
@@ -374,9 +402,14 @@ def _derive_day(
         t = win_start
         while t + dur <= win_end:
             occ_start, occ_end = t - pad, t + dur + pad
-            free = occ_start >= win_start  # travel-before must fit the working day
+            # A home visit's travel blocks must fit the working day at BOTH ends:
+            # travel-before starts no earlier than the window opens, and
+            # travel-after ends no later than it closes. (pad = 0 in-clinic.)
+            free = occ_start >= win_start and occ_end <= win_end
             exclusion = None
-            if free and day == today and t <= _now:
+            # Same-day lead time is measured from when the clinician has to set
+            # off (travel-before), not from the visit itself.
+            if free and day == today and occ_start <= earliest:
                 free = False  # no past slots (same-day is also gated by min_days)
                 exclusion = "past"
             if free and any(_overlaps(occ_start, occ_end, bs, be) for bs, be in blocks):

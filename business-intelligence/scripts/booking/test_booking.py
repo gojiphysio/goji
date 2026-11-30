@@ -97,6 +97,15 @@ def test_home_visit_creates_three_blocks():
     assert p.created[2][0]["endtime"] == "2026-07-15 11:30:00"    # travel-after
 
 
+def test_womens_health_home_visit_books_cheryl():
+    # Cheryl is off Women's Health in-clinic, but home visits override that.
+    p = StubPlato()
+    res = create_booking(p, {**BASE, "format": "home", "clinician_id": "cheryl-long",
+                             "physio_focus": "womens-health",
+                             "address": "123B Lentor, S788887"}, now=NOW)
+    assert res["clinician_id"] == "cheryl-long" and len(p.created) == 3
+
+
 def test_home_visit_rolls_back_on_failure():
     p = StubPlato(fail_on_create=3)  # travel-after fails
     try:
@@ -274,15 +283,26 @@ def test_first_available_respects_service_clinician_eligibility():
     assert res["clinician_id"] == "claire-ng"
 
 
-def test_30min_paediatric_variant_duration():
-    # Paediatric physiotherapy with 30-min variant should create a 30-min slot.
+def test_40min_paediatric_review_duration():
+    # Paediatric review with the 40-min variant (price sheet 25 Nov 2026) books 40 minutes.
     p = StubPlato()
     res = create_booking(p, {**BASE, "clinician_id": "cheryl-long",
-                             "physio_focus": "paediatrics", "variant": "30min"}, now=NOW)
+                             "physio_focus": "paediatrics", "variant": "40min"}, now=NOW)
     assert res["ok"]
     payload = p.created[0][0]
     assert payload["starttime"] == "2026-07-15 10:00:00"
-    assert payload["endtime"] == "2026-07-15 10:30:00"  # 30 mins later
+    assert payload["endtime"] == "2026-07-15 10:40:00"  # 40 mins later
+
+
+def test_85min_paediatric_review_duration():
+    # The 85-min extended review (price sheet 25 Nov 2026) books 85 minutes.
+    p = StubPlato()
+    res = create_booking(p, {**BASE, "clinician_id": "cheryl-long",
+                             "physio_focus": "paediatrics", "variant": "85min"}, now=NOW)
+    assert res["ok"]
+    payload = p.created[0][0]
+    assert payload["endtime"] == "2026-07-15 11:25:00"  # 85 mins after 10:00
+    assert payload["description"].startswith("Physiotherapy.")
 
 
 def test_55min_paediatric_variant_duration():
@@ -445,3 +465,27 @@ def test_a_plain_less_than_in_notes_still_books():
     res = create_booking(p, {**BASE, "clinician_id": "cheryl-long",
                              "notes": "knee pain < 3 weeks, worse on stairs"}, now=NOW)
     assert res["ok"]
+
+
+class MinDaysPlato(StubPlato):
+    """Plato's real online-booking rule: min_days=1, no same-day."""
+
+    def online_booking_config(self):
+        return {"calendars": [{"id": "dDIjWJp", "rules": [
+            {**r, "min_days": 1} for r in CFG["calendars"][0]["rules"]]}]}
+
+
+def test_whatsapp_booking_can_take_a_same_day_slot_the_website_cannot():
+    same_day_now = datetime(2026, 7, 15, 9, 0)  # 11:00 is two hours away
+    draft = {**BASE, "clinician_id": "cheryl-long", "time": "11:00"}
+    with pytest.raises(BookingError):
+        create_booking(MinDaysPlato(), draft, now=same_day_now)
+    res = create_booking(MinDaysPlato(), draft, now=same_day_now, source="whatsapp")
+    assert res["ok"] and res["date"] == DAY and res["time"] == "11:00"
+    # Picked within the confirm window: 90 minutes is still enough.
+    res = create_booking(MinDaysPlato(), {**draft, "time": "11:30"},
+                         now=datetime(2026, 7, 15, 9, 55), source="whatsapp")
+    assert res["ok"]
+    with pytest.raises(BookingError):  # never under 90 minutes away
+        create_booking(MinDaysPlato(), {**draft, "time": "10:00"}, now=same_day_now,
+                       source="whatsapp")
