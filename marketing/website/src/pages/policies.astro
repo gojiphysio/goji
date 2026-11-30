@@ -1,0 +1,470 @@
+---
+/**
+ * /policies: Goji's three customer policies on one page, each with its own
+ * anchor, and every topic an accordion (<details>, so the text is in the HTML
+ * and crawlable whether or not it is open):
+ *   /policies/#shop          Shop & Purchase Policy
+ *   /policies/#appointments  Appointment & Cancellation Policy
+ *   /policies/#privacy       Privacy Policy
+ * A topic has its own anchor too (e.g. #shop-delivery); opening the page at one
+ * opens that accordion. Old URLs (/privacy/, /shop/policies/, /terms/) forward
+ * here (components/PolicyRedirect.astro).
+ *
+ * The shop and appointment copy is Goji's approved wording (30 Nov 2026). Don't
+ * add or change a commercial term (fee, expiry, refund, deduction) without
+ * Goji's approval, and keep these in step when one changes:
+ *   - cancellation notice and fee: booking/confirmations.py POLICY and the
+ *     WhatsApp assistant prompt (wa_agent/agent.py);
+ *   - 3 to 5 working days, validity, S$20 delivery: lib/shop.ts, /shop,
+ *     /shop/thanks, SUBMIT_MESSAGE in booking/shop.py and shop/stripe_catalog.py.
+ * The privacy section must match what we actually do with data (the WhatsApp
+ * assistant keeps transcripts 30 days; analytics never get names, phones or
+ * emails). Bump `lastUpdated` on any change. No em dashes.
+ */
+import BaseLayout from "../layouts/BaseLayout.astro";
+import { SITE } from "../lib/site.ts";
+import { CTA, cta } from "../lib/links.ts";
+
+const lastUpdated = "30 November 2026";
+const lastUpdatedIso = "2026-11-30";
+const wa = cta(CTA.whatsapp.slug);
+
+const groups = [
+  { id: "shop", title: "Shop & Purchase Policy", blurb: "Payments, pick up, delivery, returns, packages and gift vouchers." },
+  { id: "appointments", title: "Appointment & Cancellation Policy", blurb: "Bookings, cancellations, late arrivals and 2:1 Pilates." },
+  { id: "privacy", title: "Privacy Policy", blurb: "What personal data we collect, how we use it and your rights under the PDPA." },
+];
+---
+
+<BaseLayout
+  title="Policies: Shop, Appointments and Privacy | Goji"
+  description="Goji's Shop & Purchase Policy, Appointment & Cancellation Policy and Privacy Policy: payments, delivery, packages, gift vouchers, cancellations and how we handle personal data under Singapore's PDPA."
+>
+  <section class="pol-header">
+    <div class="container">
+      <h1>Policies</h1>
+      <p class="pol-updated">Last updated: <time datetime={lastUpdatedIso}>{lastUpdated}</time></p>
+      <nav class="pol-nav" aria-label="Policies">
+        {groups.map((g) => (
+          <a class="pol-nav__card" href={`#${g.id}`}>
+            <span class="pol-nav__title">{g.title}</span>
+            <span class="pol-nav__blurb">{g.blurb}</span>
+          </a>
+        ))}
+      </nav>
+    </div>
+  </section>
+
+  <div class="container pol-body">
+    <!-- 1. Shop & Purchase Policy -->
+    <section id="shop" class="pol-group" aria-labelledby="shop-h">
+      <h2 id="shop-h">1. Shop &amp; Purchase Policy</h2>
+
+      <details id="shop-orders">
+        <summary>Orders &amp; Payments</summary>
+        <div class="pol-text">
+          <p>All prices are listed in Singapore Dollars (SGD). We accept Card and PayNow payments through Stripe.</p>
+          <p>Orders are confirmed upon successful payment and are subject to availability. Should an item become unavailable, our team will contact you to arrange an alternative or an appropriate refund.</p>
+        </div>
+      </details>
+
+      <details id="shop-pick-up">
+        <summary>Pick Up</summary>
+        <div class="pol-text">
+          <p>Complimentary collection is available at Goji, Lentor Modern.</p>
+          <p>Orders will be ready for collection within 3–5 working days of successful payment. We'll notify you via WhatsApp once your order is ready.</p>
+          <p>If you are unable to collect your order, please contact our team to arrange an alternative collection date.</p>
+        </div>
+      </details>
+
+      <details id="shop-delivery">
+        <summary>Delivery</summary>
+        <div class="pol-text">
+          <p>Delivery within Singapore is available at a flat rate of S$20 per order, regardless of order value or quantity.</p>
+          <p>Orders will be delivered within 3–5 working days of successful payment.</p>
+          <p>Please ensure that the recipient's name, contact number and delivery address are accurate. Additional delivery charges may apply if redelivery is required due to incorrect information or unsuccessful delivery attributable to the recipient.</p>
+          <p>For damaged, incomplete, incorrect or undelivered orders, please contact our team with your order reference.</p>
+          <p>Working days refer to Mondays to Fridays, excluding Singapore public holidays.</p>
+        </div>
+      </details>
+
+      <details id="shop-returns">
+        <summary>Returns &amp; Exchanges</summary>
+        <div class="pol-text">
+          <p>Due to hygiene and product safety considerations, we do not accept change-of-mind returns or exchanges for socks, personal care products, consumables or postpartum gift boxes.</p>
+          <p>If you receive a damaged, defective or incorrect item, please contact us as soon as reasonably possible, preferably within seven days of receiving your order.</p>
+          <p>We will assess the issue and arrange an appropriate resolution. Nothing in this policy limits your statutory consumer rights.</p>
+        </div>
+      </details>
+
+      <details id="shop-amendments">
+        <summary>Order Amendments &amp; Cancellations</summary>
+        <div class="pol-text">
+          <p>Requests to amend or cancel an order are subject to its fulfilment status. Once an order has been prepared or dispatched, changes or cancellations may not be possible.</p>
+          <p>Approved refunds will be processed through the original payment method.</p>
+        </div>
+      </details>
+
+      <details id="shop-gift-boxes">
+        <summary>Gift Boxes &amp; Product Information</summary>
+        <div class="pol-text">
+          <p>Product colours and packaging may vary slightly from the images shown. Should an item become unavailable, we will contact you before arranging a substitution.</p>
+          <p>Complimentary personalised gift messages are available at checkout.</p>
+          <p>Please refer to individual product packaging for ingredients, care instructions, storage requirements and recommended usage.</p>
+          <p>If you are unsure about a product's suitability, particularly during pregnancy or breastfeeding, please consult your healthcare professional.</p>
+        </div>
+      </details>
+
+      <details id="shop-packages">
+        <summary>Physiotherapy &amp; Pilates Packages</summary>
+        <div class="pol-text">
+          <p>Our team will contact you via WhatsApp within 3–5 working days of successful payment to arrange your purchased services.</p>
+          <p>Packages must be activated within six months of purchase and are valid for six months from the date of the first session.</p>
+          <p>Extensions due to special circumstances may be considered on a case-by-case basis. Please contact our team before your package expires.</p>
+          <p>Unused sessions will lapse upon expiry unless an extension has been agreed upon.</p>
+          <p>Package transfers or conversions to another service are subject to Goji's approval.</p>
+        </div>
+      </details>
+
+      <details id="shop-package-refunds">
+        <summary>Package Refunds</summary>
+        <div class="pol-text">
+          <p>Package refund requests are considered on a case-by-case basis. Completed sessions may be recalculated at the prevailing single-session rate.</p>
+          <p>Nothing in this policy limits your statutory consumer rights.</p>
+        </div>
+      </details>
+
+      <details id="shop-gift-vouchers">
+        <summary>Gift Vouchers</summary>
+        <div class="pol-text">
+          <p>Gift vouchers are valid for six months from the date of purchase.</p>
+          <p>Our team will be in touch within 3–5 working days of successful payment to arrange your gift voucher.</p>
+          <p>Gift vouchers must be redeemed in a single transaction, are non-transferable once issued to the designated recipient, and cannot be exchanged for cash.</p>
+          <p>Any unused value will be forfeited. Where the selected service exceeds the voucher value, the recipient may pay the difference.</p>
+          <p>Appointments are subject to availability.</p>
+        </div>
+      </details>
+
+      <details id="shop-partner-perks">
+        <summary>A Little More Love: Partner Perks</summary>
+        <div class="pol-text">
+          <p>Exclusive partner perks are subject to the respective partner's terms, validity periods, availability and redemption conditions.</p>
+          <p>Partner perks have no cash value and cannot be exchanged for cash.</p>
+        </div>
+      </details>
+
+      <details id="shop-promotions">
+        <summary>Promotions &amp; Discounts</summary>
+        <div class="pol-text">
+          <p>Promotional offers are subject to their respective terms, validity periods and availability.</p>
+          <p>Unless otherwise stated, promotional offers and discount codes cannot be combined.</p>
+        </div>
+      </details>
+    </section>
+
+    <!-- 2. Appointment & Cancellation Policy -->
+    <section id="appointments" class="pol-group" aria-labelledby="appointments-h">
+      <h2 id="appointments-h">2. Appointment &amp; Cancellation Policy</h2>
+
+      <details id="appointments-bookings">
+        <summary>Appointment Bookings</summary>
+        <div class="pol-text">
+          <p>All appointments are subject to availability and should be booked in advance.</p>
+        </div>
+      </details>
+
+      <details id="appointments-cancellations">
+        <summary>Cancellations, Rescheduling &amp; No-Shows</summary>
+        <div class="pol-text">
+          <p>Please give us at least 24 hours' notice if you need to reschedule or cancel an appointment. You can do this by messaging us on <a href={wa}>WhatsApp</a>.</p>
+          <p>A $50 fee applies to cancellations made within 24 hours and to missed appointments without prior notice.</p>
+          <p>For sessions booked under a package, a session cancelled within 24 hours, or missed without prior notice, is deducted from your package.</p>
+        </div>
+      </details>
+
+      <details id="appointments-late-arrivals">
+        <summary>Late Arrivals</summary>
+        <div class="pol-text">
+          <p>Late arrivals may result in a shortened session to avoid affecting subsequent appointments.</p>
+        </div>
+      </details>
+
+      <details id="appointments-changes-by-goji">
+        <summary>Appointment Changes by Goji</summary>
+        <div class="pol-text">
+          <p>Should Goji need to reschedule or cancel an appointment, our team will contact you to arrange an alternative appointment at no additional charge.</p>
+        </div>
+      </details>
+
+      <details id="appointments-2-1-pilates">
+        <summary>2:1 Pilates Sessions</summary>
+        <div class="pol-text">
+          <p>2:1 Pilates sessions are designed for two participants attending together.</p>
+          <p>Please coordinate appointment times with your session partner. Changes to participant arrangements are subject to prior agreement with Goji.</p>
+        </div>
+      </details>
+
+      <details id="appointments-suitability">
+        <summary>Clinical Suitability</summary>
+        <div class="pol-text">
+          <p>All physiotherapy and Clinical Pilates services are subject to professional assessment and clinical suitability.</p>
+          <p>Private Pilates is an instructor-led exercise service and does not constitute physiotherapy assessment, diagnosis or treatment.</p>
+          <p>Our team may recommend an alternative service based on your individual needs and safety.</p>
+        </div>
+      </details>
+
+      <details id="appointments-insurance">
+        <summary>Insurance &amp; Reimbursement</summary>
+        <div class="pol-text">
+          <p>Eligibility for reimbursement depends on your individual insurance policy and the nature of the services received.</p>
+          <p>Please check with your insurer before purchasing a service or package. Goji does not guarantee reimbursement from insurers, employers or other third-party healthcare benefit providers.</p>
+        </div>
+      </details>
+    </section>
+
+    <!-- 3. Privacy Policy -->
+    <section id="privacy" class="pol-group" aria-labelledby="privacy-h">
+      <h2 id="privacy-h">3. Privacy Policy</h2>
+      <p class="pol-lead">
+        This section explains what personal data {SITE.fullName} ("Goji", "we",
+        "us") collects when you use our website, book an appointment, message us
+        or buy from our shop, how we use it, and the choices you have. We handle
+        personal data in line with Singapore's Personal Data Protection Act 2012
+        (PDPA).
+      </p>
+
+      <details id="privacy-collection">
+        <summary>Personal Information We Collect</summary>
+        <div class="pol-text">
+          <ul>
+            <li><strong>Booking and enquiry details:</strong> your name, phone number, email address, appointment preferences, a home-visit address (if applicable) and any notes you choose to share about your condition.</li>
+            <li><strong>WhatsApp messages:</strong> the messages you send us and, if you are an existing patient, basic details linked to your phone number (such as your name and upcoming appointments).</li>
+            <li><strong>Shop orders:</strong> your name, email address, phone number, what you bought and, where relevant, a delivery address, a gift recipient's name and a gift message.</li>
+            <li><strong>Job applications:</strong> the details and CV you send through our careers page, as described in the recruitment privacy notice on the application form.</li>
+            <li><strong>Website usage:</strong> anonymous analytics data, described under Website Cookies &amp; Analytics.</li>
+          </ul>
+        </div>
+      </details>
+
+      <details id="privacy-use">
+        <summary>How We Use Personal Information</summary>
+        <div class="pol-text">
+          <p>We use personal information to:</p>
+          <ul>
+            <li>arrange and provide your care, and keep your clinical records;</li>
+            <li>send booking confirmations and appointment reminders, including on WhatsApp to the number you gave us;</li>
+            <li>answer your enquiries and handle appointment changes;</li>
+            <li>process payments, fulfil orders, arrange delivery or collection, and administer the packages and gift vouchers you buy;</li>
+            <li>assess job applications; and</li>
+            <li>understand, in aggregate, how people find us and where our website and booking flow can be improved.</li>
+          </ul>
+        </div>
+      </details>
+
+      <details id="privacy-clinical">
+        <summary>Patient &amp; Clinical Information</summary>
+        <div class="pol-text">
+          <p>Your booking and clinical records, including any health information you share with us or that your physiotherapist records, are kept in Plato, our practice-management system. They are accessible to the Goji team members involved in your care and in running the clinic.</p>
+          <p>We do not use clinical information for marketing, and the details you enter into our booking form are never sent to our website analytics.</p>
+        </div>
+      </details>
+
+      <details id="privacy-purchasers">
+        <summary>Purchaser &amp; Gift Recipient Information</summary>
+        <div class="pol-text">
+          <p>When you buy from our shop, we use the details you give at checkout to process your payment, fulfil your order, arrange delivery or collection, contact you about your order and administer any package or gift voucher you buy. Each order is also recorded in Plato, so it sits with your other records at Goji.</p>
+          <p>If you are purchasing a gift for someone else, please ensure you are authorised to provide their personal information for delivery purposes.</p>
+        </div>
+      </details>
+
+      <details id="privacy-third-parties">
+        <summary>Payment Processors, Delivery Partners &amp; Other Service Providers</summary>
+        <div class="pol-text">
+          <p>We use a small number of trusted service providers to run the clinic, the shop and the website, and share only what each needs:</p>
+          <ul>
+            <li><strong>Plato:</strong> our practice-management system, which stores your booking, clinical and order records.</li>
+            <li><strong>Stripe:</strong> payment processing for purchases on our website. We receive your name, email, phone number and what you bought, never your full card details.</li>
+            <li><strong>Delivery providers:</strong> the recipient's name, contact number and delivery address, where you choose delivery.</li>
+            <li><strong>WhatsApp (Meta)</strong> and our WhatsApp messaging provider: to send and receive WhatsApp messages.</li>
+            <li><strong>Anthropic:</strong> the AI model behind our WhatsApp assistant. It processes the conversation to write a reply and does not use your messages to train its models.</li>
+            <li><strong>Google:</strong> email, Google Cloud hosting for our WhatsApp assistant and booking system, and Google Analytics and Google Ads for website and advertising measurement.</li>
+            <li><strong>Cloudflare:</strong> website hosting and delivery.</li>
+          </ul>
+          <p>We do not sell your personal data.</p>
+        </div>
+      </details>
+
+      <details id="privacy-whatsapp">
+        <summary>WhatsApp Messages &amp; Our Assistant</summary>
+        <div class="pol-text">
+          <p>When you message us on WhatsApp, your messages may first be answered by our automated WhatsApp assistant, which handles common questions, availability, bookings and appointment changes. Our team can see every conversation and steps in whenever needed, and you can always ask to speak to a person.</p>
+          <p>The assistant keeps a copy of the conversation for 30 days after your last message, then deletes it. Our measurement of how well the assistant works records what kind of request it was and how it was handled, never the text of your messages or your phone number.</p>
+        </div>
+      </details>
+
+      <details id="privacy-retention">
+        <summary>Data Protection &amp; Retention</summary>
+        <div class="pol-text">
+          <p>We take reasonable steps to protect the personal data we hold, and only Goji team members who need it for their work can access it.</p>
+          <p>We keep booking, clinical and order records for as long as needed to provide your care and services and to meet our legal, accounting and insurance obligations. The WhatsApp assistant's copy of a conversation is deleted 30 days after the last message. Analytics data is retained in aggregate to track trends over time.</p>
+        </div>
+      </details>
+
+      <details id="privacy-access">
+        <summary>Access &amp; Correction Requests</summary>
+        <div class="pol-text">
+          <p>Under the PDPA, you may ask what personal data we hold about you and how it has been used, request a copy, or ask us to correct information that is inaccurate or out of date.</p>
+          <p>To make a request, email us at <a href={`mailto:${SITE.email}`}>{SITE.email}</a>.</p>
+        </div>
+      </details>
+
+      <details id="privacy-withdrawal">
+        <summary>Withdrawal of Consent</summary>
+        <div class="pol-text">
+          <p>You may withdraw your consent to our collection, use or disclosure of your personal data by emailing <a href={`mailto:${SITE.email}`}>{SITE.email}</a>. We may then be unable to continue providing some services, and we may still need to keep certain records to meet our legal, accounting and care-related obligations. We will let you know what withdrawing consent means for you before we act on it.</p>
+        </div>
+      </details>
+
+      <details id="privacy-marketing">
+        <summary>Marketing Communications &amp; Consent</summary>
+        <div class="pol-text">
+          <p>Providing personal information for order fulfilment does not automatically constitute consent to receive marketing communications.</p>
+          <p>Booking confirmations, appointment reminders and order updates are service messages, not marketing. We will only send you marketing messages if you have agreed to receive them, and you can ask us to stop at any time by replying to the message or emailing <a href={`mailto:${SITE.email}`}>{SITE.email}</a>.</p>
+        </div>
+      </details>
+
+      <details id="privacy-cookies">
+        <summary>Website Cookies &amp; Analytics</summary>
+        <div class="pol-text">
+          <p>As you browse, we record anonymous usage data to understand which channels bring people to us and where our booking flow can be improved:</p>
+          <ul>
+            <li>A random visitor and session identifier stored in your browser's local storage (not linked to your name, phone or email).</li>
+            <li>The pages you view and the steps you reach in the booking flow.</li>
+            <li>How you arrived: the referring website and any campaign tags in the link (for example utm and Google click identifiers).</li>
+            <li>General device and browser information, used to filter out automated traffic.</li>
+          </ul>
+          <p>When enabled, Google Analytics and Google Ads also set cookies to measure visits and the performance of our ads. Our shop cart is kept in your browser's local storage until you check out.</p>
+          <p>You can clear this data at any time in your browser settings, and you can manage ad personalisation through Google's Ads Settings.</p>
+        </div>
+      </details>
+
+      <details id="privacy-contact">
+        <summary>Data Protection Officer &amp; Contact</summary>
+        <div class="pol-text">
+          <p>For any question or request about your personal data, including to reach our Data Protection Officer, please contact:</p>
+          <p>
+            {SITE.fullName}<br />
+            {SITE.address.line1}, {SITE.address.line2}<br />
+            Email: <a href={`mailto:${SITE.email}`}>{SITE.email}</a>
+          </p>
+        </div>
+      </details>
+    </section>
+
+    <!-- 4. General Provisions -->
+    <section id="general" class="pol-group pol-group--plain" aria-labelledby="general-h">
+      <h2 id="general-h">4. General Provisions</h2>
+      <div class="pol-text">
+        <p>These policies are governed by the laws of Singapore.</p>
+        <p>Goji may update these policies from time to time. The commercial terms applicable at the time of purchase will continue to apply to existing orders unless otherwise agreed or required by law.</p>
+        <p>For enquiries, please contact <a href={`mailto:${SITE.email}`}>{SITE.email}</a> or our official <a href={wa}>WhatsApp channel</a>.</p>
+      </div>
+    </section>
+  </div>
+</BaseLayout>
+
+<script>
+  // Open the accordion a link points at (#shop-delivery), or the first topic of
+  // a policy (#shop), and keep the URL in step as people open topics.
+  function openFromHash() {
+    const id = decodeURIComponent(location.hash.slice(1));
+    if (!id) return;
+    const el = document.getElementById(id);
+    if (!el) return;
+    const target = el instanceof HTMLDetailsElement ? el : el.querySelector("details");
+    if (target) target.open = true;
+    // Instant, after layout settles: a smooth scroll started this early gets
+    // cut short by the browser's own load-time anchor scroll.
+    setTimeout(() => el.scrollIntoView({ block: "start", behavior: "instant" }), 0);
+  }
+  if (document.readyState === "complete") openFromHash();
+  else window.addEventListener("load", openFromHash, { once: true });
+  window.addEventListener("hashchange", openFromHash);
+</script>
+
+<style>
+  .pol-header {
+    background: var(--bg-page);
+    padding-block: clamp(2rem, 1.5rem + 3vw, 4rem);
+    border-bottom: 1px solid var(--color-border);
+  }
+  .pol-updated { color: var(--text-muted); font-size: var(--fs-small); margin-top: var(--space-2); }
+
+  .pol-nav {
+    display: grid;
+    gap: var(--space-3);
+    margin-top: var(--space-6);
+  }
+  @media (min-width: 760px) { .pol-nav { grid-template-columns: repeat(3, 1fr); } }
+  .pol-nav__card {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    padding: var(--space-4) var(--space-5);
+    border: 1px solid var(--color-border);
+    border-top: 3px solid var(--color-primary);
+    border-radius: var(--radius-md);
+    background: var(--bg-raised);
+    color: var(--text-default);
+    text-decoration: none;
+    transition: transform 150ms var(--ease), box-shadow 150ms var(--ease);
+  }
+  .pol-nav__card:hover { transform: translateY(-2px); box-shadow: 0 6px 18px rgb(0 0 0 / 0.06); }
+  .pol-nav__card:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+  .pol-nav__title { font-weight: 600; color: var(--color-primary); }
+  .pol-nav__blurb { font-size: var(--fs-small); color: var(--text-muted); }
+  @media (prefers-reduced-motion: reduce) { .pol-nav__card { transition: none; } .pol-nav__card:hover { transform: none; } }
+
+  .pol-body { max-width: 52rem; padding-block: clamp(2rem, 1.5rem + 3vw, 4rem); }
+  .pol-group { scroll-margin-top: calc(var(--header-h, 72px) + var(--space-4)); }
+  .pol-group + .pol-group { margin-top: var(--space-8); }
+  .pol-group h2 { margin-bottom: var(--space-4); }
+  .pol-lead { color: var(--text-muted); line-height: var(--lh-body); margin-bottom: var(--space-4); }
+
+  .pol-group details {
+    border-top: 1px solid var(--color-border);
+    scroll-margin-top: calc(var(--header-h, 72px) + var(--space-4));
+  }
+  .pol-group details:last-of-type { border-bottom: 1px solid var(--color-border); }
+  .pol-group summary {
+    list-style: none;
+    cursor: pointer;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--space-4);
+    padding-block: var(--space-4);
+    font-weight: 600;
+    color: var(--text-default);
+  }
+  .pol-group summary::-webkit-details-marker { display: none; }
+  .pol-group summary::after {
+    content: "+";
+    flex: none;
+    font-size: 1.4em;
+    line-height: 1;
+    color: var(--color-primary);
+    transition: transform 150ms var(--ease);
+  }
+  .pol-group details[open] > summary::after { transform: rotate(45deg); }
+  .pol-group summary:hover { color: var(--color-primary); }
+  .pol-group summary:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+
+  .pol-text { padding-bottom: var(--space-4); }
+  .pol-text p, .pol-text li { color: var(--text-muted); line-height: var(--lh-body); }
+  .pol-text p { margin-bottom: var(--space-3); }
+  .pol-text ul { padding-left: 1.4rem; margin-bottom: var(--space-3); display: flex; flex-direction: column; gap: var(--space-2); }
+  .pol-text strong { color: var(--text-default); font-weight: 600; }
+  .pol-text a, .pol-lead a { color: var(--color-primary); text-decoration: underline; text-underline-offset: 0.2em; overflow-wrap: anywhere; }
+  .pol-group--plain .pol-text { border-top: 1px solid var(--color-border); padding-top: var(--space-4); }
+</style>

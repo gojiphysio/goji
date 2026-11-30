@@ -1,0 +1,79 @@
+---
+/**
+ * /shop/thanks — where every Stripe Payment Link lands after payment
+ * (after_completion redirect, `?item=<key>&session_id=cs_...`). Noindexed and
+ * out of the sitemap. The script hands the session id to the booking service
+ * (POST /api/shop/confirm), which re-checks it with Stripe and invoices it in
+ * Plato. Its reply says what the order held (order_type: physical | service |
+ * mixed, and fulfilment: pickup | delivery), which picks the message below. If
+ * the call fails the general line stays: the Stripe webhook is the backstop, and
+ * the buyer has already paid.
+ */
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import Section from "../../components/Section.astro";
+import Button from "../../components/Button.astro";
+import { CTA } from "../../lib/links.ts";
+import { shopBackend } from "../../lib/shop.ts";
+
+const { api } = shopBackend();
+---
+
+<BaseLayout
+  title="Thank you | Goji Physiotherapy"
+  description="Thank you for your purchase from Goji."
+  noindex
+  searchable={false}
+>
+  <Section tone="linen" narrow>
+    <h1>Thank you for shopping with Goji!</h1>
+    <p class="thanks" data-thanks-msg>Payment confirmed. We'll be in touch via WhatsApp.</p>
+    <p class="thanks">Questions about your order? Message us on WhatsApp.</p>
+    <Button slug={CTA.whatsapp.slug} variant="whatsapp">{CTA.whatsapp.label}</Button>
+    <p class="thanks thanks--ref" data-order-ref data-api={api} hidden></p>
+    <p class="thanks thanks--policy">Need to change something? See our <a href="/policies/#shop">Shop &amp; Purchase Policy</a>.</p>
+  </Section>
+</BaseLayout>
+
+<script>
+  const API = document.querySelector<HTMLElement>("[data-order-ref]")?.dataset.api;
+  const sid = new URLSearchParams(location.search).get("session_id");
+  if (sid) {
+    try { localStorage.removeItem("goji_cart"); } catch {} // paid: empty the cart
+  }
+  if (API && sid) {
+    fetch(`${API}/api/shop/confirm`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ session_id: sid }),
+    })
+      .then((r) => r.json())
+      .then((d) => {
+        const msg = document.querySelector<HTMLElement>("[data-thanks-msg]");
+        const goods = d?.fulfilment === "delivery"
+          ? "Your order will be delivered within 3–5 working days."
+          : "Your order will be ready for collection within 3–5 working days. We'll WhatsApp you once it's ready.";
+        const services = "We'll be in touch via WhatsApp within 3–5 working days to arrange your purchase.";
+        const text = {
+          physical: goods,
+          service: services,
+          mixed: `We'll be in touch via WhatsApp within 3–5 working days regarding your purchased services. ${
+            d?.fulfilment === "delivery"
+              ? "Your physical items will be delivered within 3–5 working days."
+              : "Your physical items will be ready for collection within 3–5 working days, and we'll WhatsApp you once they're ready."}`,
+        }[d?.order_type as string];
+        if (msg && text) msg.textContent = text;
+        const el = document.querySelector<HTMLElement>("[data-order-ref]");
+        if (!el || !d) return;
+        const ref = `Order reference: ${sid.slice(-8).toUpperCase()}`;
+        el.textContent = d.livemode === false ? `${ref} (test order, nothing was charged)` : ref;
+        el.hidden = false;
+      })
+      .catch(() => {}); // the webhook will invoice it; nothing for the buyer to do
+  }
+</script>
+
+<style>
+  .thanks { color: var(--text-muted); margin-block: var(--space-4); line-height: var(--lh-body); }
+  .thanks--ref, .thanks--policy { font-size: var(--fs-small); }
+  .thanks--policy a { color: var(--color-primary); text-decoration: underline; }
+</style>
