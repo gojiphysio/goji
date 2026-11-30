@@ -17,7 +17,10 @@ def _confirmations_off_unless_a_test_says(monkeypatch):
     since go-live, 26 Nov 2026), and the tests run in that job: a test that
     didn't set a mode would send for real and reach for BigQuery. Every test
     starts from "off"; tests that need a mode set it themselves."""
-    for name in ("CONFIRMATIONS_MODE", "CONFIRMATIONS_SINCE", "CONFIRMATIONS_TEST_TO"):
+    # The shop's switches are exported the same way (SHOP_PLATO_DRY_RUN=0 since
+    # 30 Nov 2026): tests start from shop.py's defaults (dry run on).
+    for name in ("CONFIRMATIONS_MODE", "CONFIRMATIONS_SINCE", "CONFIRMATIONS_TEST_TO",
+                 "SHOP_PLATO_DRY_RUN", "SHOP_PLATO_DOCTOR", "SHOP_STRIPE_TOS"):
         monkeypatch.delenv(name, raising=False)
     # WA_AGENT_URL is exported too and read at import: no test may call the
     # live assistant. Tests that need a callback set their own URL.
