@@ -84,6 +84,41 @@ export interface ShopCollection {
   options: ShopOption[];
 }
 
+/**
+ * A seasonal item shown above the collections, as one large product block.
+ * Set SEASONAL to undefined when the season ends. Its key must exist in
+ * catalog.json (and so in Stripe) before checkout can price it.
+ */
+export interface ShopFeature {
+  id: string;
+  key: string;
+  kicker: string;
+  title: string;
+  lead: string;
+  blurb: string;
+  price: string;
+  detail?: string;
+  status: ShopStatus;
+  photo: { src: string; alt: string };
+}
+
+export const SEASONAL: ShopFeature | undefined = {
+  id: "christmas",
+  key: "gift-box-postpartum",
+  kicker: "Christmas gift",
+  title: "Post-partum gift box",
+  lead: "A Christmas box for a new mum, from all of us at Goji.",
+  blurb:
+    "A first Christmas with a newborn is mostly holding, rocking and very little sleep. This box is for the mum doing all of it. There's a soft PlayYard sleepsuit for the baby and a bottle of roots² post partum blend (60 capsules). There's a Goji massage ball for the shoulders that do all the carrying. And a pair of Goji Girl grip socks, for whenever she's ready to get back on the mat. We pack each box by hand at the clinic. Collect it from us and it's ready to give.",
+  price: "$189",
+  detail: "One box, collect at the clinic",
+  status: "buy",
+  photo: {
+    src: "/photos/shop/gift-box-postpartum.webp",
+    alt: "An open kraft gift box holding a baby sleepsuit printed with clouds and castles, a bottle of roots² post partum blend, a black Goji massage ball, two red carnations and a pair of Goji Girl socks.",
+  },
+};
+
 export const SHOP: ShopCollection[] = [
   {
     id: "goji-gang-merch",

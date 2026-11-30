@@ -18,7 +18,7 @@ import Section from "../../components/Section.astro";
 import Button from "../../components/Button.astro";
 import PetalPhoto from "../../components/watercolor/PetalPhoto.astro";
 import Bloom from "../../components/watercolor/Bloom.astro";
-import { SHOP, VOUCHER_AMOUNTS, priceCents, shopBackend } from "../../lib/shop.ts";
+import { SEASONAL, SHOP, VOUCHER_AMOUNTS, priceCents, shopBackend } from "../../lib/shop.ts";
 
 const { api, sandbox } = shopBackend();
 
@@ -32,13 +32,22 @@ const schema = {
   "@type": "OfferCatalog",
   name: "Goji shop",
   url: "https://www.gojiphysio.com/shop/",
-  itemListElement: buyable.map(({ c, o }) => ({
+  itemListElement: [
+    ...(SEASONAL?.status === "buy" ? [{
+      "@type": "Offer",
+      name: SEASONAL.title,
+      priceCurrency: "SGD",
+      price: String(priceCents(SEASONAL.price)! / 100),
+      url: `https://www.gojiphysio.com/shop/#${SEASONAL.id}`,
+    }] : []),
+    ...buyable.map(({ c, o }) => ({
     "@type": "Offer",
     name: `${c.title}: ${o.name}`,
     priceCurrency: "SGD",
     ...(priceCents(o.price) ? { price: String(priceCents(o.price)! / 100) } : {}),
     url: `https://www.gojiphysio.com/shop/#${c.id}`,
   })),
+  ],
 };
 ---
 
@@ -57,6 +66,7 @@ const schema = {
           to arrange your first session.
         </p>
         <nav class="shop-jump" aria-label="Shop collections">
+          {SEASONAL && <a href={`#${SEASONAL.id}`}>{SEASONAL.kicker}</a>}
           {SHOP.map((c) => <a href={`#${c.id}`}>{c.title}</a>)}
         </nav>
       </div>
@@ -65,6 +75,31 @@ const schema = {
       </div>
     </div>
   </section>
+
+  {SEASONAL && (
+    <section id={SEASONAL.id} class="shop-coll shop-feature">
+      <div class="container shop-feature__grid">
+        <div class="gj-frame gj-frame--petal shop-feature__frame">
+          <img src={SEASONAL.photo.src} alt={SEASONAL.photo.alt} width="1200" height="1200" loading="eager" decoding="async" />
+        </div>
+        <div class="shop-feature__body">
+          <p class="shop-feature__kicker">{SEASONAL.kicker}</p>
+          <h2>{SEASONAL.title}</h2>
+          <p class="shop-feature__lead">{SEASONAL.lead}</p>
+          <p class="shop-prod__blurb">{SEASONAL.blurb}</p>
+          <div class="shop-prod__buy">
+            <div>
+              <p class="shop-opt__price">{SEASONAL.price}</p>
+              {SEASONAL.detail && <p class="shop-opt__detail">{SEASONAL.detail}</p>}
+            </div>
+            {SEASONAL.status === "buy"
+              ? <Button as="button" data-add={SEASONAL.key} data-name={SEASONAL.title} data-cents={priceCents(SEASONAL.price)}>Add to cart</Button>
+              : <Button slug="web-wa" variant="secondary">Ask us</Button>}
+          </div>
+        </div>
+      </div>
+    </section>
+  )}
 
   {SHOP.map((c, i) => {
     const soon = c.options.every((o) => o.status === "soon");
@@ -222,7 +257,7 @@ const schema = {
     <p class="cart__empty" data-cart-empty>Your cart is empty.</p>
     <div class="cart__foot">
       <p class="cart__total"><span>Total</span> <strong data-cart-total></strong></p>
-      <p class="cart__note">Pay by card or PayNow. Socks are collected at the clinic.</p>
+      <p class="cart__note">Pay by card or PayNow. Socks and gift boxes are collected at the clinic.</p>
       <p class="cart__error" data-cart-error hidden>
         Checkout didn't open. Please try again, or message us on WhatsApp and we'll sort it out.
       </p>
@@ -412,6 +447,28 @@ const schema = {
     box-shadow: var(--shadow-sm);
   }
   .shop-jump a:hover { border-color: var(--color-primary); }
+
+  /* Seasonal feature: one big product block above the collections. */
+  .shop-feature { background: var(--blush); }
+  .shop-feature__grid { display: grid; gap: clamp(var(--space-5), 4vw, var(--space-8)); align-items: center; }
+  .shop-feature__frame { aspect-ratio: 1 / 1; width: 100%; max-width: 520px; background: var(--clay); }
+  .shop-feature__frame img { width: 100%; height: 100%; object-fit: cover; }
+  .shop-feature__body { max-width: 54ch; }
+  .shop-feature__kicker {
+    display: inline-block;
+    margin: 0 0 var(--space-3);
+    padding: 4px 12px;
+    border-radius: var(--radius-pill);
+    background: var(--bg-content);
+    color: var(--color-primary);
+    font-size: var(--fs-small);
+    font-weight: var(--weight-semibold);
+    letter-spacing: 0.02em;
+  }
+  .shop-feature__body h2 { margin-bottom: var(--space-2); }
+  .shop-feature__lead { font-size: var(--fs-lead); line-height: var(--lh-body); margin-bottom: var(--space-3); }
+  .shop-feature .shop-prod__blurb { margin-bottom: var(--space-5); }
+  .shop-feature .shop-prod__buy { margin-top: 0; }
 
   /* Collections: photo-led blocks, alternating sides and surfaces. */
   .shop-coll { padding-block: var(--section-y); scroll-margin-top: 80px; }
@@ -637,6 +694,7 @@ const schema = {
     .shop-hero__grid { grid-template-columns: 1.1fr 0.9fr; }
     .shop-hero__sprig { display: block; }
     .shop-coll__grid { grid-template-columns: 0.85fr 1.15fr; }
+    .shop-feature__grid { grid-template-columns: 1fr 1fr; }
     .shop-coll :global(.shop-coll__frame) { aspect-ratio: 4 / 5; }
     .shop-art :global(.shop-art__bloom) { width: 78%; }
     .shop-coll__grid--flip { grid-template-columns: 1.15fr 0.85fr; }

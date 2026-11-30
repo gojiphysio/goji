@@ -140,6 +140,14 @@
       "description": "One pair of Goji Gang Socks with non-grip soles, collected at the clinic.",
       "kind": "merch",
       "amount": 2000
+    },
+    {
+      "key": "gift-box-postpartum",
+      "name": "Goji post-partum gift box",
+      "description": "A Christmas gift box for a new mum: a PlayYard sleepsuit, roots² post partum blend (60 capsules), a Goji massage ball and Goji Girl grip socks. Packed by hand; collect at Goji, Lentor.",
+      "kind": "merch",
+      "amount": 18900,
+      "inferred": true
     }
   ]
 }
