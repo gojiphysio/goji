@@ -126,19 +126,6 @@ const schema = {
       </div>
     </section>
   )}
-          <div class="shop-prod__buy">
-            <div>
-              <p class="shop-opt__price">{SEASONAL.price}</p>
-              {SEASONAL.detail && <p class="shop-opt__detail">{SEASONAL.detail}</p>}
-            </div>
-            {SEASONAL.status === "buy"
-              ? <Button as="button" data-add={SEASONAL.key} data-name={SEASONAL.title} data-cents={priceCents(SEASONAL.price)}>Add to cart</Button>
-              : <Button slug="web-wa" variant="secondary">Ask us</Button>}
-          </div>
-        </div>
-      </div>
-    </section>
-  )}
 
   {SHOP.map((c, i) => {
     const soon = c.options.every((o) => o.status === "soon");
