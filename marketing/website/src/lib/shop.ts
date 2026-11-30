@@ -139,7 +139,7 @@ export const SHOP: ShopCollection[] = [
         blurb:
           "Goji Girl has been holding the same side-lying leg lift since the day we opened, and she isn't about to stop for you. She lives on a cream rib-knit crew sock with a red cuff. Go grip to stay put on the reformer while she shows off, or non-grip for lounging about.",
         photos: [
-          { src: "/photos/shop/socks-girl-art.webp", alt: "A pair of Goji Girl socks from the side under a GOJI GIRL banner: cream rib-knit with a red cuff and an embroidered goji berry doing Pilates on a mat." },
+          { src: "/photos/shop/socks-girl-art.webp", alt: "A pair of Goji Girl socks from the side under a GOJI GIRL banner: cream rib-knit with a red cuff, the near sock embroidered with a goji berry doing Pilates on a mat." },
           { src: "/photos/shop/socks-girl-front.webp", alt: "A Goji Girl sock from the side, showing the embroidered berry on the cuff." },
           { src: "/photos/shop/socks-girl-sole.webp", alt: "The grip sole of a Goji Girl sock, covered in grip dots with GOJI spelt out across the middle." },
         ],
@@ -156,7 +156,7 @@ export const SHOP: ShopCollection[] = [
         blurb:
           "Two berries, one pair of sunglasses, and absolutely no plans to skip leg day. The Goji Gang roll deep on an oat rib-knit sock with a cocoa cuff. Go grip and the sole spells out GOJI, so even your footprints are on brand.",
         photos: [
-          { src: "/photos/shop/socks-gang-art.webp", alt: "A pair of Goji Gang socks from the side under a GOJI GANG banner: oat rib-knit with a brown cuff and two embroidered goji berries, one in sunglasses." },
+          { src: "/photos/shop/socks-gang-art.webp", alt: "A pair of Goji Gang socks from the side under a GOJI GANG banner: oat rib-knit with a brown cuff, the near sock embroidered with two goji berries, one in sunglasses." },
           { src: "/photos/shop/socks-gang-front.webp", alt: "A Goji Gang sock from the side, showing the two embroidered berries on the cuff." },
           { src: "/photos/shop/socks-gang-sole.webp", alt: "The grip sole of a Goji Gang sock, covered in grip dots with GOJI spelt out across the middle." },
         ],
