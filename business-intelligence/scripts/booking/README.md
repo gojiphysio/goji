@@ -459,6 +459,50 @@ token rules as `/internal/book`.
 - **Verify once on the test patient before relying on it** that DELETE frees
   the slot in Plato's calendar.
 
+## Shop checkout (`/api/shop/*`): NOT live yet (status 2026-11-30)
+
+The website shop (`/shop`) posts the cart to `POST /api/shop/checkout`, which
+prices it in Stripe and returns a Checkout URL (`shop.py`). On 2026-11-30 the
+buyer sees "Checkout didn't open" everywhere. Two separate causes, both found
+in the Cloud Run logs; the site's cart request is fine.
+
+**1. Production (`goji-booking`, called from www.gojiphysio.com).** The service
+has **no Stripe key**: the logs show `ERROR shop checkout failed: STRIPE_API_KEY
+not set` and a 502. Neither `deploy.sh` nor `.github/workflows/deploy-booking.yml`
+mounts one, and Secret Manager only holds `stripe-test-key`. The live shop has
+never taken a payment. To go live (in this order):
+1. A person with Stripe access saves the **live** secret key as a new secret
+   (e.g. `stripe-live-key`) and grants `dashboard-sa` `secretAccessor`. Never
+   paste the key into chat or the repo.
+2. In Stripe, add a webhook to `https://booking.gojiphysio.com/api/stripe/webhook`
+   for `checkout.session.completed` and `checkout.session.async_payment_succeeded`;
+   save its signing secret (e.g. `stripe-webhook-secret`). Without it the webhook
+   returns 400 and orders only finalise when the buyer reaches `/shop/thanks`.
+3. Add `STRIPE_API_KEY=stripe-live-key:latest` and
+   `STRIPE_WEBHOOK_SECRET=stripe-webhook-secret:latest` to `SECRETS` in **both**
+   `deploy.sh` and the workflow (a missing secret fails the deploy, so only after
+   steps 1-2).
+4. Decide Plato write-through: `SHOP_PLATO_DRY_RUN` defaults to **on** in
+   `shop.py`, so paid orders are not invoiced into Plato until the service sets
+   `SHOP_PLATO_DRY_RUN=0`.
+5. Check the live Stripe Products/Prices exist (`../shop/stripe_catalog.py`
+   against the live key) and that Payment Methods include PayNow.
+6. Test with one real low-value order (a pair of socks, collection), then refund.
+
+**2. Branch previews (`goji-shop-sandbox`, Stripe test mode).** The sandbox only
+accepts the Origins in its `CORS_ORIGIN`, which was set to the old shop branch
+alias (`claude-website-shop-feasibil.goji-bgb.pages.dev`). A preview on any
+other branch gets a 204 preflight and then the browser blocks the POST, so
+checkout never opens. `deploy_sandbox.sh` now lists the
+`feat-shop-copy-ux-refresh` alias too; **re-run `bash deploy_sandbox.sh`** to
+apply it (not yet deployed). Every new branch alias must be added the same way,
+or set `CORS_ORIGIN=... bash deploy_sandbox.sh` for a one-off.
+
+Tried so far: confirmed the site posts `{items, ref, fulfilment?, gift_message?}`
+unchanged; read the logs for both services (`gcloud logging read` on
+`/api/shop`); compared the services' env and Secret Manager. No deploys or
+Stripe changes made.
+
 ## Config to keep in sync
 `config.py` mirrors the website's `src/lib/services.ts` + `clinicians.ts`
 (calendar `color`s, doctor codes, service→calendar/type). Source of truth is
