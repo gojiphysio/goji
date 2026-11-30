@@ -323,6 +323,17 @@ of `npm run build`. Config in `pagefind.yml`; Cloudflare Pages needs no change.
 - A new page type needs a `SearchType` in `src/lib/search.ts` (add it to
   `TYPE_ORDER` and `typeLabel` too) before it will group correctly.
 
+## Shop (/shop)
+- **Logistics live in "Good to know", not in the hero or product copy.** Lead
+  with the product; payment, collection, delivery and follow-up times sit in
+  that one block (and the cart), worded the same as `/policies/#shop`.
+- **Pack savings are computed, never typed.** Give a session option `sessions`
+  and `packMaths()` (`src/lib/shop.ts`) works out per-session price and saving
+  against the same group's single session from the published prices. Keep the
+  framing quiet (one small "Best value" tag, no discount badges): AHPC floor.
+- **Instructor-led vs physiotherapist-led is stated first** on each session
+  collection (`ledBy`). Private Pilates is never presented as physiotherapy.
+
 ## Gotchas worth remembering
 - **Scoped styles don't reach script-built markup.** Astro scopes a page's
   `<style>` with `data-astro-cid` attributes, which elements created at runtime

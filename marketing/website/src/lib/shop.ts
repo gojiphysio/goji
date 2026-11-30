@@ -63,6 +63,8 @@ export interface ShopOption {
   slug?: CtaSlug;
   /** Product shots (first is the main image); turns the collection into product cards. */
   photos?: { src: string; alt: string }[];
+  /** A short, playful line above the description, on product cards. */
+  tagline?: string;
   /** A short product description, shown on product cards. */
   blurb?: string;
   /** Specifications, shown small under the description. */
@@ -71,6 +73,9 @@ export interface ShopOption {
   variants?: ShopVariant[];
   /** Price-list rows sharing a group ("1:1" / "2:1") show under a group switch. */
   group?: string;
+  /** Sessions in a pack. The page works out the per-session price and the saving
+   *  against the group's single session from the published prices. */
+  sessions?: number;
   /** Full name for the cart line when `name` only reads well under its group. */
   cartName?: string;
 }
@@ -82,8 +87,21 @@ export interface ShopCollection {
   groups?: { id: string; label: string; hint?: string }[];
   id: string;
   title: string;
+  /** A short line under the title. */
+  tagline?: string;
+  /** "Instructor-led" / "Physiotherapist-led": who runs the session, shown first. */
+  ledBy?: string;
   lead: string;
+  /** Further paragraphs after the lead. */
+  more?: string[];
+  /** Small facts line, e.g. "55 minutes · Instructor-led". */
+  meta?: string[];
+  /** A quiet line under the purchase options. */
   note?: string;
+  /** A discreet WhatsApp prompt under the purchase options. */
+  ask?: string;
+  /** A small policy link under the purchase options. */
+  policy?: { href: string; label: string };
   /** A photo, or a watercolour bloom when there's no photo yet. */
   photo?: { src: string; alt: string; position?: string };
   bloom?: "berry" | "flower" | "ripen" | "sprig";
@@ -100,14 +118,17 @@ export interface ShopCollection {
 export interface ShopFeature {
   id: string;
   key: string;
-  /** Product name, shown small above the title. */
+  /** The product name: the heading and cart line. */
   name: string;
-  /** The heading and nav label (the search term, so it leads). */
-  title: string;
+  /** The section-nav label. */
+  nav: string;
   tagline: string;
-  blurb: string;
-  /** "What's included" list; `bold` is a highlighted lead-in. */
-  included?: { bold?: string; text: string }[];
+  /** Opening paragraphs. */
+  blurb: string[];
+  /** "What's inside" list. */
+  included?: string[];
+  /** An extra block after the list (the partner perks). */
+  extra?: { title: string; text: string };
   /** Short lines after the list. */
   notes?: string[];
   /** Physical goods: the cart asks Pick Up or Delivery. */
@@ -115,6 +136,13 @@ export interface ShopFeature {
   /** The cart offers an optional gift message when this is in it. */
   giftMessage?: boolean;
   price: string;
+  /** A previous price, shown struck through beside `price` during a limited
+   *  reduction. Display only: Stripe charges `price` (catalog.json). Only use a
+   *  price the item was genuinely offered at (misleading reference prices are an
+   *  unfair practice under the CPFTA). Remove when the reduction ends. */
+  wasPrice?: string;
+  /** A small label beside a reduced price. */
+  priceNote?: string;
   detail?: string;
   status: ShopStatus;
   photo: { src: string; alt: string };
@@ -123,27 +151,30 @@ export interface ShopFeature {
 export const SEASONAL: ShopFeature | undefined = {
   id: "postpartum-gift-box",
   key: "gift-box-postpartum",
-  name: "The Goji Mama",
-  title: "Postpartum Gift Box",
+  name: "The Goji Mama Postpartum Gift Box",
+  nav: "Gift Box",
   tagline: "A little love for a whole new chapter.",
-  blurb:
-    "A thoughtfully curated collection of postpartum essentials, everyday comforts and little treats for both mum and baby.",
-  included: [
-    { text: "1 × Signature Goji Girl Crew Socks" },
-    { text: "1 × Goji Massage Ball for Everyday Muscle Relief" },
-    { text: "1 × Buttery-soft PlayYard Baby Onesie (3–6 months)" },
-    { text: "1 × Nourishing Roots² Postpartum Blend" },
-    {
-      bold: "A Little More Love:",
-      text: "Exclusive perks from Goji and our favourite partner brands, including Mitera, cheak, The Needy Socks, Kex Society, and more.",
-    },
+  blurb: [
+    "Because when a baby is born, a mum is born too.",
+    "We've brought together some of our favourite postpartum essentials, everyday comforts and little treats for both mum and baby, thoughtfully curated for the early days of motherhood.",
   ],
+  included: [
+    "Signature Goji Girl Crew Socks",
+    "Goji Massage Ball",
+    "Buttery-soft PlayYard Baby Onesie (3–6 months)",
+    "Clinician-formulated Roots² Postpartum Blend",
+  ],
+  extra: {
+    title: "A little more love",
+    text: "Enjoy exclusive perks from Goji and some of our favourite brands, including Mitera, cheak, The Needy Socks, Kex Society and more.",
+  },
   notes: [
-    "Beautifully packaged in our signature Goji Gift Box.",
-    "The perfect gift for a new mum, a mum-to-be or yourself.",
+    "Beautifully packed in our signature Goji Gift Box, with the option to include a personalised message.",
+    "For a new mum, a mum-to-be, or a little self-love.",
   ],
   price: "$199",
-  detail: "Pick up in clinic or delivery",
+  wasPrice: "$249",
+  priceNote: "Christmas special",
   status: "buy",
   physical: true,
   giftMessage: true,
@@ -153,28 +184,43 @@ export const SEASONAL: ShopFeature | undefined = {
   },
 };
 
+/** Section-nav labels, by collection id (the session collections share one). */
+export const SHOP_NAV: { href: string; label: string }[] = [
+  ...(SEASONAL ? [{ href: `#${SEASONAL.id}`, label: SEASONAL.nav }] : []),
+  { href: "#goji-gang-merch", label: "Goji Socks" },
+  { href: "#more-ways-to-move", label: "Pilates & Strength" },
+  { href: "#gift-vouchers", label: "Gift Vouchers" },
+];
+
+/** The 1:1 / 2:1 switch on the session collections. */
+const SESSION_GROUPS = [
+  { id: "1:1", label: "1:1 Private" },
+  { id: "2:1", label: "2:1 Duo", hint: "Prices are for two participants." },
+];
+
 export const SHOP: ShopCollection[] = [
   {
     id: "goji-gang-merch",
     physical: true,
-    title: "Goji Gang socks",
-    lead: "Crew socks with our two favourite berries on the cuff, with a grip sole for Pilates or non-grip for every day. Pick them up at the clinic or have them delivered.",
+    title: "The Goji Sock Club",
+    lead: "A little personality for every step, stretch and squat. Meet our signature crew socks, available with or without grip.",
     options: [
       {
         key: "socks-girl",
         name: "Goji Girl Socks",
         detail: "One pair",
         status: "buy",
+        tagline: "Strut it, Goji Girl!",
         blurb:
-          "Strut it, Goji Girl! Cream and cherry-red crew socks featuring our very own Pilates-loving Goji Girl.",
-        specs: ["Size: EU 35–39", "Crew length: 18 cm", "Material: 85% combed cotton, 10% polyester, 5% spandex", "Available in Grip and Non-Grip"],
+          "Cream and goji-red crew socks starring our very own Pilates-loving Goji Girl. From the reformer to your coffee run.",
+        specs: ["Size: EU 35–39", "Crew length: 18 cm", "Material: 85% combed cotton, 10% polyester, 5% spandex"],
         photos: [
           { src: "/photos/shop/socks-girl-art.webp", alt: "A Goji Girl sock from the side under a GOJI GIRL banner: cream rib-knit with a red cuff and an embroidered goji berry doing Pilates on a mat." },
           { src: "/photos/shop/socks-girl-sole.webp", alt: "The grip sole of a Goji Girl sock, covered in grip dots with GOJI spelt out across the middle." },
         ],
         variants: [
-          { key: "socks-girl-grip", label: "Grip sole", price: "$20", status: "buy", slug: "web-pay-socks-girl-grip" },
-          { key: "socks-girl-nongrip", label: "Non-grip sole", price: "$20", status: "buy", slug: "web-pay-socks-girl-nongrip" },
+          { key: "socks-girl-grip", label: "Grip", price: "$20", status: "buy", slug: "web-pay-socks-girl-grip" },
+          { key: "socks-girl-nongrip", label: "Non-grip", price: "$20", status: "buy", slug: "web-pay-socks-girl-nongrip" },
         ],
       },
       {
@@ -182,16 +228,17 @@ export const SHOP: ShopCollection[] = [
         name: "Goji Gang Socks",
         detail: "One pair",
         status: "buy",
+        tagline: "Squat it, Goji Gang!",
         blurb:
-          "Squat it, Goji Gang! Oat and cocoa crew socks featuring our effortlessly cool Goji Gang.",
-        specs: ["Size: EU 38–43", "Crew length: 20 cm", "Material: 85% combed cotton, 10% polyester, 5% spandex", "Available in Grip and Non-Grip"],
+          "Oat and cocoa crew socks starring our effortlessly cool Goji Gang. For good moves and good company.",
+        specs: ["Size: EU 38–43", "Crew length: 20 cm", "Material: 85% combed cotton, 10% polyester, 5% spandex"],
         photos: [
           { src: "/photos/shop/socks-gang-art.webp", alt: "A Goji Gang sock from the side under a GOJI GANG banner: oat rib-knit with a brown cuff and two embroidered goji berries, one in sunglasses." },
           { src: "/photos/shop/socks-gang-sole.webp", alt: "The grip sole of a Goji Gang sock, covered in grip dots with GOJI spelt out across the middle." },
         ],
         variants: [
-          { key: "socks-gang-grip", label: "Grip sole", price: "$20", status: "buy", slug: "web-pay-socks-gang-grip" },
-          { key: "socks-gang-nongrip", label: "Non-grip sole", price: "$20", status: "buy", slug: "web-pay-socks-gang-nongrip" },
+          { key: "socks-gang-grip", label: "Grip", price: "$20", status: "buy", slug: "web-pay-socks-gang-grip" },
+          { key: "socks-gang-nongrip", label: "Non-grip", price: "$20", status: "buy", slug: "web-pay-socks-gang-nongrip" },
         ],
       },
     ],
@@ -199,49 +246,72 @@ export const SHOP: ShopCollection[] = [
   {
     id: "private-pilates",
     title: "Private Pilates",
+    tagline: "Good moves. Good feels.",
+    ledBy: "Instructor-led",
     lead:
-      "55-minute reformer and mat sessions with our STOTT PILATES® certified instructor, one to one or shared with someone you train with.",
+      "Build strength, find your balance and move with greater confidence through personalised reformer and mat Pilates sessions with our STOTT PILATES® certified instructor.",
+    more: ["Make it your own with a 1:1 session, or bring someone along for a 2:1 session."],
+    meta: ["55 minutes", "Instructor-led", "All experience levels welcome"],
+    note: "Packages are valid for six months from your first session.",
     photo: { src: "/photos/services/private-pilates.webp", alt: "A client on the reformer during a Private Pilates session at Goji." },
-    groups: [
-      { id: "1:1", label: "1:1" },
-      { id: "2:1", label: "2:1, shared", hint: "Shared by two people. The price covers both." },
-    ],
+    groups: SESSION_GROUPS,
     options: [
-      { key: "pp-1to1-1", group: "1:1", name: "Single session", cartName: "Private Pilates 1:1, single session", price: "$160", status: "buy", slug: "web-pay-pp-1to1-1" },
-      { key: "pp-1to1-5", group: "1:1", name: "5-session pack", cartName: "Private Pilates 1:1, 5-session pack", price: "$750", status: "buy", slug: "web-pay-pp-1to1-5" },
-      { key: "pp-1to1-10", group: "1:1", name: "10-session pack", cartName: "Private Pilates 1:1, 10-session pack", price: "$1,400", status: "buy", slug: "web-pay-pp-1to1-10" },
-      { key: "pp-2to1-1", group: "2:1", name: "Single session", cartName: "Private Pilates 2:1, single session", price: "$210", status: "buy", slug: "web-pay-pp-2to1-1" },
-      { key: "pp-2to1-5", group: "2:1", name: "5-session pack", cartName: "Private Pilates 2:1, 5-session pack", price: "$1,000", status: "buy", slug: "web-pay-pp-2to1-5" },
-      { key: "pp-2to1-10", group: "2:1", name: "10-session pack", cartName: "Private Pilates 2:1, 10-session pack", price: "$1,900", status: "buy", slug: "web-pay-pp-2to1-10" },
+      { key: "pp-1to1-1", group: "1:1", sessions: 1, name: "Single Session", cartName: "Private Pilates 1:1, single session", price: "$160", status: "buy", slug: "web-pay-pp-1to1-1" },
+      { key: "pp-1to1-5", group: "1:1", sessions: 5, name: "5-Session Pack", cartName: "Private Pilates 1:1, 5-session pack", price: "$750", status: "buy", slug: "web-pay-pp-1to1-5" },
+      { key: "pp-1to1-10", group: "1:1", sessions: 10, name: "10-Session Pack", cartName: "Private Pilates 1:1, 10-session pack", price: "$1,400", status: "buy", slug: "web-pay-pp-1to1-10" },
+      { key: "pp-2to1-1", group: "2:1", sessions: 1, name: "Single Session", cartName: "Private Pilates 2:1, single session", price: "$210", status: "buy", slug: "web-pay-pp-2to1-1" },
+      { key: "pp-2to1-5", group: "2:1", sessions: 5, name: "5-Session Pack", cartName: "Private Pilates 2:1, 5-session pack", price: "$1,000", status: "buy", slug: "web-pay-pp-2to1-5" },
+      { key: "pp-2to1-10", group: "2:1", sessions: 10, name: "10-Session Pack", cartName: "Private Pilates 2:1, 10-session pack", price: "$1,900", status: "buy", slug: "web-pay-pp-2to1-10" },
     ],
   },
   {
     id: "clinical-pilates-sc",
-    title: "Clinical Pilates and Strength & Conditioning",
+    title: "Clinical Pilates & Strength & Conditioning",
+    tagline: "Get stronger, with the right support.",
+    ledBy: "Physiotherapist-led",
     lead:
-      "55-minute sessions led by our AHPC-licensed physiotherapists. Sessions are interchangeable, so your programme can move between Clinical Pilates and Strength & Conditioning as you progress.",
+      "Whether you're rebuilding strength after pregnancy, recovering from an injury or working towards your next movement milestone, our physiotherapists tailor each session to your body and goals.",
+    more: ["Your sessions can combine Clinical Pilates and Strength & Conditioning, adapting as you progress."],
+    meta: ["55 minutes", "Physiotherapist-led", "Available in 1:1 and 2:1"],
+    note: "Packages are valid for six months from your first session.",
+    ask: "New to Clinical Pilates or exercising with an injury? Speak to our team to find the right starting point for you.",
     photo: { src: "/photos/services/strength-conditioning.webp", alt: "A woman training with a kettlebell during a Goji Strength & Conditioning session." },
-    groups: [
-      { id: "1:1", label: "1:1" },
-      { id: "2:1", label: "2:1, shared", hint: "Shared by two people. The price covers both." },
-    ],
+    groups: SESSION_GROUPS,
     options: [
-      { key: "cpsc-1to1-1", group: "1:1", name: "Single session", cartName: "Clinical Pilates & S&C 1:1, single session", price: "$180", status: "buy", slug: "web-pay-cpsc-1to1-1" },
-      { key: "cpsc-1to1-5", group: "1:1", name: "5-session pack", cartName: "Clinical Pilates & S&C 1:1, 5-session pack", price: "$850", status: "buy", slug: "web-pay-cpsc-1to1-5" },
-      { key: "cpsc-1to1-10", group: "1:1", name: "10-session pack", cartName: "Clinical Pilates & S&C 1:1, 10-session pack", price: "$1,600", status: "buy", slug: "web-pay-cpsc-1to1-10" },
-      { key: "cpsc-2to1-1", group: "2:1", name: "Single session", cartName: "Clinical Pilates & S&C 2:1, single session", price: "$230", status: "buy", slug: "web-pay-cpsc-2to1-1" },
-      { key: "cpsc-2to1-5", group: "2:1", name: "5-session pack", cartName: "Clinical Pilates & S&C 2:1, 5-session pack", price: "$1,100", status: "buy", slug: "web-pay-cpsc-2to1-5" },
-      { key: "cpsc-2to1-10", group: "2:1", name: "10-session pack", cartName: "Clinical Pilates & S&C 2:1, 10-session pack", price: "$2,100", status: "buy", slug: "web-pay-cpsc-2to1-10" },
+      { key: "cpsc-1to1-1", group: "1:1", sessions: 1, name: "Single Session", cartName: "Clinical Pilates & S&C 1:1, single session", price: "$180", status: "buy", slug: "web-pay-cpsc-1to1-1" },
+      { key: "cpsc-1to1-5", group: "1:1", sessions: 5, name: "5-Session Pack", cartName: "Clinical Pilates & S&C 1:1, 5-session pack", price: "$850", status: "buy", slug: "web-pay-cpsc-1to1-5" },
+      { key: "cpsc-1to1-10", group: "1:1", sessions: 10, name: "10-Session Pack", cartName: "Clinical Pilates & S&C 1:1, 10-session pack", price: "$1,600", status: "buy", slug: "web-pay-cpsc-1to1-10" },
+      { key: "cpsc-2to1-1", group: "2:1", sessions: 1, name: "Single Session", cartName: "Clinical Pilates & S&C 2:1, single session", price: "$230", status: "buy", slug: "web-pay-cpsc-2to1-1" },
+      { key: "cpsc-2to1-5", group: "2:1", sessions: 5, name: "5-Session Pack", cartName: "Clinical Pilates & S&C 2:1, 5-session pack", price: "$1,100", status: "buy", slug: "web-pay-cpsc-2to1-5" },
+      { key: "cpsc-2to1-10", group: "2:1", sessions: 10, name: "10-Session Pack", cartName: "Clinical Pilates & S&C 2:1, 10-session pack", price: "$2,100", status: "buy", slug: "web-pay-cpsc-2to1-10" },
     ],
   },
   {
     id: "gift-vouchers",
-    title: "Gift vouchers",
+    title: "Goji Gift Vouchers",
+    tagline: "Give a little Goji.",
     lead:
-      "For someone expecting, recovering or getting stronger. A voucher can be used on eligible Goji services for six months from purchase. Pick the amount below.",
+      "For the ones who spend so much time taking care of everyone else. Give them a little time to take care of themselves.",
+    more: ["Choose your gift amount and let them discover the care and movement that feel right for them."],
+    note: "Valid for six months from the date of purchase.",
+    policy: { href: "/policies/#shop-gift-vouchers", label: "Gift voucher policy" },
     bloom: "ripen",
     options: [
-      { key: "gift-voucher", name: "Goji gift voucher", detail: "Valid for six months from purchase", price: "$50 to $500", status: "buy", slug: "web-pay-gift-voucher" },
+      { key: "gift-voucher", name: "Goji Gift Voucher", price: "$50 to $500", status: "buy", slug: "web-pay-gift-voucher" },
     ],
   },
 ];
+
+/** The session collections, shown together under "More ways to move". */
+export const MOVE_IDS = ["private-pilates", "clinical-pilates-sc"];
+
+/** Per-session price and saving for a pack, against the same group's single
+ *  session, worked out from the published prices (never typed in). */
+export function packMaths(c: ShopCollection, o: ShopOption): { perSession: number; saving: number } | undefined {
+  if (!o.sessions || o.sessions < 2) return undefined;
+  const single = c.options.find((x) => x.group === o.group && x.sessions === 1);
+  const one = priceCents(single?.price);
+  const pack = priceCents(o.price);
+  if (!one || !pack) return undefined;
+  return { perSession: Math.round(pack / o.sessions), saving: one * o.sessions - pack };
+}
