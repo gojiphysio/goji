@@ -10,6 +10,19 @@ import pytest
 from booking import shop
 
 
+SOCK_LINE = {
+    "description": "Goji Girl Socks (Grip)", "quantity": 1, "amount_total": 2000,
+    "price": {"lookup_key": "goji_socks-girl-grip_2000",
+              "product": {"name": "Goji Girl Socks (Grip)", "metadata": {"goji_key": "socks-girl-grip"}}},
+}
+BOX_LINE = {
+    "description": "The Goji Mama | Postpartum Gift Box", "quantity": 1, "amount_total": 19900,
+    "price": {"lookup_key": "goji_gift-box-postpartum_19900",
+              "product": {"name": "The Goji Mama | Postpartum Gift Box",
+                          "metadata": {"goji_key": "gift-box-postpartum"}}},
+}
+
+
 def session(livemode=False, paid=True, pi_meta=None, plato_item=None, phone="+6591234567"):
     return {
         "id": f"cs_{'live' if livemode else 'test'}_abc123",
@@ -218,23 +231,22 @@ def test_physical_cart_must_choose_pickup_or_delivery():
         shop.checkout_params([{"key": "socks-girl-grip", "qty": 1}], PRICES, "https://x", None, {"method": "post"})
 
 
-def test_pickup_is_free_and_delivery_adds_one_flat_fee():
-    cart = [{"key": "socks-girl-grip", "qty": 3}, {"key": "pp-1to1-5", "qty": 1}]
-    pick = _p(shop.checkout_params(cart, PRICES, "https://x", None, PICKUP))
-    assert "line_items[2][price_data][unit_amount]" not in pick and pick["metadata[fulfilment]"] == "pickup"
+def test_pickup_and_gift_box_delivery_never_add_a_fee():
+    cart = [{"key": "socks-girl-grip", "qty": 3}, {"key": "gift-box-postpartum", "qty": 1}]
+    pick = _p(shop.checkout_params(cart, BOX, "https://x", None, PICKUP))
+    assert "line_items[2][quantity]" not in pick and pick["metadata[fulfilment]"] == "pickup"
     assert not any(k.startswith("metadata[address") for k in pick)
-    dlv = _p(shop.checkout_params(cart, PRICES, "https://x", None, DELIVERY))
-    assert dlv["line_items[2][price_data][unit_amount]"] == "2000" and dlv["line_items[2][quantity]"] == "1"
-    assert dlv["line_items[2][price_data][product_data][metadata][goji_key]"] == "delivery"
-    assert "line_items[3][quantity]" not in dlv
+    dlv = _p(shop.checkout_params(cart, BOX, "https://x", None, DELIVERY))
+    assert "line_items[2][quantity]" not in dlv
+    assert not any(v == "delivery" for k, v in dlv.items() if k.endswith("[goji_key]"))
     assert dlv["metadata[recipient_phone]"] == "81234567" and dlv["metadata[address_postal]"] == "786001"
 
 
-def test_gift_box_includes_delivery_for_the_whole_order():
-    cart = [{"key": "socks-girl-grip", "qty": 1}, {"key": "gift-box-postpartum", "qty": 1}]
-    dlv = _p(shop.checkout_params(cart, BOX, "https://x", None, DELIVERY))
-    assert "line_items[2][quantity]" not in dlv
-    assert dlv["metadata[fulfilment]"] == "delivery" and dlv["metadata[address_postal]"] == "786001"
+def test_delivery_only_for_the_gift_box():
+    for cart in ([{"key": "socks-girl-grip", "qty": 1}],
+                 [{"key": "socks-girl-grip", "qty": 1}, {"key": "pp-1to1-5", "qty": 1}]):
+        with pytest.raises(shop.ShopError, match="only available for the gift box"):
+            shop.checkout_params(cart, BOX, "https://x", None, DELIVERY)
 
 
 def test_services_and_vouchers_never_get_a_delivery_fee():
@@ -248,12 +260,12 @@ def test_services_and_vouchers_never_get_a_delivery_fee():
                                  {"recipient_phone": "12345678"}])
 def test_delivery_details_validated(bad):
     with pytest.raises(shop.ShopError):
-        shop.checkout_params([{"key": "socks-girl-grip", "qty": 1}], PRICES, "https://x", None, {**DELIVERY, **bad})
+        shop.checkout_params([{"key": "gift-box-postpartum", "qty": 1}], BOX, "https://x", None, {**DELIVERY, **bad})
 
 
 def test_i_am_the_recipient_skips_recipient_fields():
     f = {"method": "delivery", "recipient_is_buyer": True, "street": "1 Lentor Ave", "postal": "786001"}
-    params = _p(shop.checkout_params([{"key": "socks-girl-grip", "qty": 1}], PRICES, "https://x", None, f))
+    params = _p(shop.checkout_params([{"key": "gift-box-postpartum", "qty": 1}], BOX, "https://x", None, f))
     assert params["metadata[recipient_is_buyer]"] == "1" and "metadata[recipient_name]" not in params
 
 
@@ -273,8 +285,9 @@ def test_footer_message_by_order_type():
     assert "terms" not in msg([{"key": "pp-1to1-5"}]).lower()
 
 
-def _paid_delivery_session(to_buyer=False):
+def _paid_delivery_session(to_buyer=False, socks_too=False):
     s = session()
+    s["line_items"]["data"] = [BOX_LINE] + ([SOCK_LINE] if socks_too else [])
     s["metadata"] = {"order_type": "physical", "fulfilment": "delivery", "address_street": "1 Lentor Ave",
                      "address_unit": "05-12", "address_postal": "786001", "gift_message": "Congrats",
                      "recipient_is_buyer": "1" if to_buyer else "0",
@@ -290,6 +303,17 @@ def test_order_carries_fulfilment_and_buyer_as_recipient():
     lines = shop.fulfilment_lines(order)
     assert lines[0] == "DELIVER TO Jane Tan (the buyer, 91234567): 1 Lentor Ave, #05-12, Singapore 786001"
     assert "Gift message: Congrats" in lines
+    assert len(shop.next_steps(order)) == 1 and "delivered" in shop.next_steps(order)[0]
+
+
+def test_mixed_delivery_order_collects_the_socks():
+    order = shop.order_from_session(_paid_delivery_session(to_buyer=True, socks_too=True))
+    assert order["fulfilment"]["collect"] == ["1 x Goji Girl Socks (Grip)"]
+    lines = shop.fulfilment_lines(order)
+    assert lines[0].startswith("DELIVER GIFT BOX TO Jane Tan")
+    assert "PICK UP at Goji, Lentor Modern: 1 x Goji Girl Socks (Grip)" in lines
+    steps = shop.next_steps(order)[0]
+    assert "gift box will be delivered" in steps and "other items will be ready for collection" in steps
 
 
 def test_payment_link_order_defaults_to_pickup():

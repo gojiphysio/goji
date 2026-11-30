@@ -91,8 +91,8 @@ so a token change reflows everything (styleguide is the QA surface).
   /shop, the cart, /shop/thanks, `SUBMIT_MESSAGE` in booking/shop.py and
   shop/stripe_catalog.py: 3–5 working days, vouchers six months from purchase,
   packages activated within six months and valid six months from the first
-  session, S$20 delivery, included in the gift box price via `deliveryIncluded`
-  in lib/shop.ts and `FREE_DELIVERY_KEYS` in booking/shop.py) and appointments (`POLICY` in booking/confirmations.py,
+  session, free delivery for the gift box only, everything else collection
+  only: `deliverable` in lib/shop.ts and `DELIVERABLE_KEYS` in booking/shop.py) and appointments (`POLICY` in booking/confirmations.py,
   the WhatsApp assistant prompt: 24 hours' notice, $50 late-cancel/no-show fee).
   Link the shop and cart to `#shop`, booking pages and emails to
   `#appointments`, and forms that collect personal data to `#privacy`. Don't add
@@ -328,6 +328,11 @@ of `npm run build`. Config in `pagefind.yml`; Cloudflare Pages needs no change.
 - **Logistics live in "Good to know", not in the hero or product copy.** Lead
   with the product; payment, collection, delivery and follow-up times sit in
   that one block (and the cart), worded the same as `/policies/#shop`.
+- **The gift box leads with clinical care.** Its "Postpartum Care by Goji"
+  panel (teleconsult, printed guide) sits above the product list; never give
+  the teleconsult or guide a price of their own. **Owner exception
+  (2026-11-30):** its "Developed by women's health physiotherapists" label
+  above the name stays, despite the no-eyebrow rule.
 - **Pack savings are computed, never typed.** Give a session option `sessions`
   and `packMaths()` (`src/lib/shop.ts`) works out per-session price and saving
   against the same group's single session from the published prices. Keep the

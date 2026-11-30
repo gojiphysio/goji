@@ -37,11 +37,6 @@ export function priceCents(price?: string): number | undefined {
 
 export const VOUCHER_AMOUNTS = [50, 100, 150, 200, 300, 500];
 
-/** Flat delivery fee (SGD), once per order, waived when the order holds an item
- *  with `deliveryIncluded` (the gift box). Display only: the booking service
- *  (shop.py DELIVERY_FEE_CENTS, FREE_DELIVERY_KEYS) prices it. */
-export const DELIVERY_FEE = 20;
-
 export type ShopStatus = "buy" | "ask" | "soon";
 
 /** A buyable version of a product card (e.g. grip or non-grip sole). */
@@ -82,7 +77,7 @@ export interface ShopOption {
 }
 
 export interface ShopCollection {
-  /** Physical goods: the cart asks Pick Up or Delivery. */
+  /** Physical goods: collected in clinic, or delivered when `deliverable`. */
   physical?: boolean;
   /** Labels and hints for the group switch, in order (first is selected). */
   groups?: { id: string; label: string; hint?: string }[];
@@ -119,6 +114,8 @@ export interface ShopCollection {
 export interface ShopFeature {
   id: string;
   key: string;
+  /** A small label above the name. */
+  label?: string;
   /** The product name: the heading and cart line. */
   name: string;
   /** The section-nav label. */
@@ -126,8 +123,13 @@ export interface ShopFeature {
   tagline: string;
   /** Opening paragraphs. */
   blurb: string[];
-  /** A titled list of named services with a line each (the teleconsult, the guide). */
-  care?: { title: string; items: { name: string; text: string }[] };
+  /** The clinical inclusions, shown first in a tinted panel with an icon each
+   *  (Tabler names), plus a collapsible "how it works" note. */
+  care?: {
+    title: string;
+    items: { icon: string; text: string }[];
+    how?: { title: string; points: string[] };
+  };
   /** Heading over `included` (default "What's inside"). */
   includedTitle?: string;
   /** "What's inside" list. */
@@ -136,13 +138,13 @@ export interface ShopFeature {
   extra?: { title: string; text: string };
   /** Short lines after the list. */
   notes?: string[];
-  /** Physical goods: the cart asks Pick Up or Delivery. */
+  /** Physical goods: collected in clinic, or delivered when `deliverable`. */
   physical?: boolean;
   /** The cart offers an optional gift message when this is in it. */
   giftMessage?: boolean;
-  /** Delivery is in the price: an order with this in it pays no delivery fee.
-   *  Display only: shop.py FREE_DELIVERY_KEYS prices it. */
-  deliveryIncluded?: boolean;
+  /** The only items that may be delivered (free, within Singapore); every
+   *  other physical item is collection only. Must match shop.py DELIVERABLE_KEYS. */
+  deliverable?: boolean;
   price: string;
   /** A previous price, shown struck through beside `price` during a limited
    *  reduction. Display only: Stripe charges `price` (catalog.json). Only use a
@@ -162,25 +164,27 @@ export interface ShopFeature {
 export const SEASONAL: ShopFeature | undefined = {
   id: "postpartum-gift-box",
   key: "gift-box-postpartum",
+  label: "Developed by women's health physiotherapists",
   name: "The Goji Mama Postpartum Gift Box",
   nav: "Gift Box",
   tagline: "Because when a baby is born, a mum is born too.",
   blurb: [
-    "Thoughtfully curated by our women's health physiotherapy team, the Goji Mama Gift Box brings together professional guidance, postpartum essentials, everyday comforts and little treats for both mum and baby.",
-    "More than a gift, it's a little extra support for mum as she navigates recovery and a whole new chapter of life.",
+    "Created by Goji's women's health physiotherapists, a thoughtful gift that brings together clinical care, postpartum recovery essentials and little comforts for mum and baby.",
   ],
   care: {
-    title: "Care from Goji",
+    title: "Postpartum Care by Goji",
     items: [
-      {
-        name: "15-minute Women's Health Physiotherapy Teleconsult",
-        text: "A private, one-to-one consultation with our women's health physiotherapist over Google Meet to discuss postpartum recovery, ask questions and receive personalised guidance on next steps.",
-      },
-      {
-        name: "The Goji Guide to Postpartum Recovery & Diastasis Recti",
-        text: "Our exclusive printed guide, developed by Goji's physiotherapy team to help mums understand abdominal muscle separation and navigate postpartum recovery with greater confidence.",
-      },
+      { icon: "tabler:video", text: "15-minute 1:1 Women's Health Physiotherapy Teleconsult via Google Meet" },
+      { icon: "tabler:book-2", text: "The Goji Guide to Postpartum Recovery & Diastasis Recti, our exclusive printed resource" },
     ],
+    how: {
+      title: "How the teleconsult works",
+      points: [
+        "It's held over Google Meet with a Goji women's health physiotherapist.",
+        "Arrange your appointment with us on WhatsApp.",
+        "It gives initial postpartum guidance and does not replace a comprehensive physiotherapy assessment.",
+      ],
+    },
   },
   includedTitle: "Inside your gift box",
   included: [
@@ -191,21 +195,20 @@ export const SEASONAL: ShopFeature | undefined = {
   ],
   extra: {
     title: "A little more love",
-    text: "Enjoy exclusive perks from Goji and some of our favourite partner brands, including Mitera, cheak, The Needy Socks, Kex Society and more.",
+    text: "Exclusive perks from Goji, Mitera, cheak, The Needy Socks, Kex Society and more.",
   },
   notes: [
-    "Beautifully packaged in our signature Goji Gift Box, with the option to include a personalised message.",
-    "For a new mum, a mum-to-be, or a little self-love.",
+    "Beautifully gift-boxed with the option to include a personalised message.",
   ],
   price: "$199",
   wasPrice: "$249",
   priceNote: "Christmas special",
-  detail: "Available for in-clinic collection or delivery. Islandwide delivery included.",
+  detail: "Complimentary delivery within Singapore",
   banner: "New: Christmas 2026 Special - $199 The Goji Mama Postpartum Gift Box",
   status: "buy",
   physical: true,
   giftMessage: true,
-  deliveryIncluded: true,
+  deliverable: true,
   photo: {
     src: "/photos/shop/gift-box-postpartum.webp",
     alt: "The Goji Mama postpartum gift box from Goji in Singapore, a mother and baby gift set: Goji Girl crew socks, a Goji massage ball, a PlayYard baby onesie and Roots² Postpartum Blend in a kraft gift box.",
