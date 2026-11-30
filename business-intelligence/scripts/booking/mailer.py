@@ -157,6 +157,42 @@ def send_admin_booking_email(result: dict, draft: dict) -> None:
         log.warning("admin booking email failed: %s", e)
 
 
+def send_admin_shop_email(order: dict, fulfilment_lines: list[str]) -> bool:
+    """Paid website-shop order -> the clinic. Returns True only if it was sent,
+    so the caller can mark the payment as notified exactly once."""
+    if not SMTP_PASS:
+        log.info("SMTP not configured (no GMAIL_APP_PASSWORD); skipping shop email")
+        return False
+    try:
+        f = order.get("fulfilment") or {}
+        how = {"pickup": "Pick up", "delivery": "Delivery"}.get(f.get("method"), "No physical items")
+        test = "" if order.get("livemode") else "[TEST] "
+        msg = EmailMessage()
+        msg["Subject"] = f"{test}New shop order: {how}, ${order['total']:.2f}"
+        msg["From"] = SMTP_USER
+        msg["To"] = ADMIN_TO
+        lines = ["A website shop order has been paid.", ""]
+        lines += [_row(f"{i['qty']} x", f"{i['name']}  ${i['amount']:.2f}") for i in order["items"]]
+        lines += [_row("Total", f"${order['total']:.2f}"), "",
+                  _row("Buyer", order.get("name")), _row("Mobile", order.get("phone")),
+                  _row("Email", order.get("email"))]
+        if order.get("attendee"):
+            lines.append(_row("Voucher for", order["attendee"]))
+        lines += ["", *fulfilment_lines]
+        lines += ["", _row("Stripe", order["session_id"]), "",
+                  ("Physical items: ready or delivered within 3-5 working days; WhatsApp the buyer "
+                   "when a pick-up is ready." if f else
+                   "WhatsApp the buyer within 3–5 working days to arrange their purchase.")]
+        if f and order.get("order_type") == "mixed":
+            lines.append("Services in this order: WhatsApp the buyer within 3–5 working days.")
+        msg.set_content("\n".join(lines))
+        _send(msg, "admin shop", order["session_id"])
+        return True
+    except Exception as e:
+        log.warning("admin shop email failed: %s", e)
+        return False
+
+
 def send_admin_reschedule_email(result: dict, req: dict) -> None:
     """Short clinic notice that the WhatsApp assistant moved an appointment, so
     there's a record outside Plato. Best-effort, like the booking email."""

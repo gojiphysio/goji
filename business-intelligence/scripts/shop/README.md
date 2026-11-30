@@ -30,6 +30,15 @@ until `SHOP_PLATO_DRY_RUN=0`; test-mode orders always bill the Plato patient
    (`invoice/voidpayment`) but not the invoice: void the invoice in Plato by hand
    so the dashboards (which skip void invoices) don't count it.
 
+## Fulfilment and checkout footer
+Cart checkouts with physical items pick Pick Up (free) or Delivery (flat $20,
+`DELIVERY_FEE_CENTS` in `booking/shop.py`, once per order) on the site; the
+booking service validates the choice and address, adds the fee line and stores
+everything on the Checkout Session metadata. Set `SHOP_POLICY_URL` on the
+booking service once the Shop & Purchase Policy page is live: the Stripe footer
+then links to it. Payment Links (single items shared elsewhere) have no
+fulfilment step, so merch bought through one is a pick-up.
+
 ## Changing the catalogue
 1. Edit `catalog.json` (amounts in SGD cents) and `marketing/website/src/lib/shop.ts`.
 2. `read -s STRIPE_API_KEY && export STRIPE_API_KEY` (a test key first), then
@@ -46,12 +55,13 @@ the python.org build has no CA certificates and fails the TLS handshake.
    patient match says "several matches: check", confirm it's the right patient.
 2. If there is no invoice (Plato was down), enter it by hand: invoice the item,
    payment mode **Stripe** with the payment id as the reference, finalise.
-3. WhatsApp the buyer within 3–5 working days to book, arrange the voucher, or
-   say the order is ready to collect (Shop & Purchase Policy,
-   gojiphysio.com/policies/#shop).
-4. Socks and gift boxes: if the invoice notes say "DELIVER TO:" (the buyer paid
-   the S$20 delivery line), deliver within 3–5 working days; otherwise it is
-   collected in clinic. Write any "GIFT MESSAGE:" on a card in the box.
+3. WhatsApp the buyer within 3–5 working days to book (or arrange the voucher),
+   as the Shop & Purchase Policy (gojiphysio.com/policies/#shop) promises.
+4. Physical items (socks, gift box): the team email ("New shop order: Pick up"
+   or "Delivery") and the invoice notes say how. Pick up: have it ready at the
+   clinic within 3-5 working days and WhatsApp the buyer when it is. Delivery:
+   send it within 3-5 working days to the "DELIVER TO" recipient and address,
+   with any delivery instructions. Include the gift message if there is one.
 
 ## Stripe terms tick box
 The cart checkout shows Stripe's "I agree to the Shop & Purchase Policy" box

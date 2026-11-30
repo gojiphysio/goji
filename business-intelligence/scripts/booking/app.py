@@ -10,7 +10,7 @@ CORS. Endpoints:
   POST /api/book                                          -> create the booking
   POST /api/track                                         -> funnel event (fire-and-forget)
   POST /internal/refresh-snapshot                         -> re-page Plato (Cloud Scheduler, 5 min)
-  POST /api/shop/checkout  {items:[{key,qty,amount?}]}    -> {url} of a Stripe Checkout for the cart
+  POST /api/shop/checkout  {items:[{key,qty,amount?}], fulfilment?, gift_message?} -> {url} of a Stripe Checkout
   POST /api/shop/confirm   {session_id}                   -> paid Stripe checkout -> Plato invoice
   POST /api/stripe/webhook                                -> same, from Stripe (signed)
   POST /internal/book                                     -> WhatsApp assistant booking (X-Internal-Token)
@@ -669,7 +669,8 @@ def shop_checkout():
     data = request.get_json(silent=True) or {}
     try:
         url = shop.create_checkout(list(data.get("items") or []), origin, data.get("ref"),
-                                   delivery=data.get("delivery") is True)
+                                   fulfilment=data.get("fulfilment"),
+                                   gift_message=data.get("gift_message"))
     except shop.ShopError as e:
         status = 400 if e.code == "bad_request" else 502
         if status == 502:

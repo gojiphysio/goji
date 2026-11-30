@@ -144,11 +144,10 @@
     {
       "key": "gift-box-postpartum",
       "name": "The Goji Mama | Postpartum Gift Box",
-      "description": "Goji Girl crew socks, a Goji massage ball, a PlayYard baby onesie (3-6 months), Roots² Postpartum Blend and exclusive partner perks, in the Goji gift box. Collect in clinic or home delivery.",
+      "description": "Goji Girl crew socks, a Goji massage ball, a PlayYard baby onesie (3-6 months), Roots² Postpartum Blend and exclusive partner perks, in the Goji gift box.",
       "kind": "merch",
       "amount": 19900,
-      "inferred": true,
-      "delivery": true
+      "inferred": true
     }
   ]
 }
