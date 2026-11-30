@@ -21,10 +21,6 @@
 # rules would 301 every blog post to /conditions. Never re-add them.
 /blog/conditions/*  /conditions  301
 
-# Shop terms were replaced by the Shop & Purchase Policy (2026-11-30).
-/terms      /shop/policies/  301
-/terms/     /shop/policies/  301
-
 # Old standalone Squarespace bio pages → team pages.
 /cheryl-long        /team/cheryl-long  301
 /claire-ng          /team/claire-ng    301

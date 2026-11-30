@@ -84,14 +84,20 @@ so a token change reflows everything (styleguide is the QA surface).
   creates in Stripe). Packages of existing services, physio-containing ones
   included, may go on /shop under the AHPC floor in the compliance guardrails
   (plain price, no outcome claim, no pressure framing).
-- **Shop promises come from the Shop & Purchase Policy** (`/shop/policies/`,
-  Goji's own copy; `/terms` 301s there). Any shop copy that states a timing,
-  validity, fee or refund rule (lib/shop.ts, /shop, the cart, /shop/thanks,
-  `SUBMIT_MESSAGE` in booking/shop.py and shop/stripe_catalog.py) must match it:
-  3–5 working days, vouchers six months from purchase, packages six months from
-  the first session, S$20 flat delivery per order. Don't add a restriction,
-  expiry or charge the policy doesn't state without Goji's approval, and bump its
-  "Last updated" date when it changes. No em dashes in customer copy.
+- **Customer promises come from `/policies/`** (Goji's approved copy: `#shop`,
+  `#appointments`, `#privacy`; `/privacy/`, `/shop/policies/` and `/terms/` are
+  forwarding pages, see `components/PolicyRedirect.astro`). Anything that states
+  a timing, validity, fee or refund rule must match it: the shop (lib/shop.ts,
+  /shop, the cart, /shop/thanks, `SUBMIT_MESSAGE` in booking/shop.py and
+  shop/stripe_catalog.py: 3–5 working days, vouchers six months from purchase,
+  packages activated within six months and valid six months from the first
+  session, S$20 delivery) and appointments (`POLICY` in booking/confirmations.py,
+  the WhatsApp assistant prompt: 24 hours' notice, $50 late-cancel/no-show fee).
+  Link the shop and cart to `#shop`, booking pages and emails to
+  `#appointments`, and forms that collect personal data to `#privacy`. Don't add
+  a restriction, expiry or charge the policy doesn't state without Goji's
+  approval, bump its "Last updated" date when it changes, and keep the privacy
+  section true to what we actually do with data. No em dashes in customer copy.
 - **Booking funnel stages are allowlisted server-side.** A new
   `bookingApi.track()` stage must be added to `VALID_STAGES` in
   `business-intelligence/scripts/booking/app.py` (and the `FunnelStage` type in

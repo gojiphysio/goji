@@ -43,7 +43,7 @@ SITE = os.environ.get("SHOP_SITE", "https://www.gojiphysio.com").rstrip("/")
 # Shown above the Pay button on every link.
 SUBMIT_MESSAGE = (
     "By paying you agree to Goji's Shop & Purchase Policy "
-    "(gojiphysio.com/shop/policies). We'll WhatsApp you within 3–5 working days "
+    "(gojiphysio.com/policies). We'll WhatsApp you within 3–5 working days "
     "to arrange your sessions or voucher, or when your order is ready to collect."
 )
 

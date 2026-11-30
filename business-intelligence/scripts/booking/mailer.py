@@ -66,6 +66,9 @@ def _clinician_lines(result: dict) -> list[str]:
     return [_row(label, value) for label, value in _clinician_pairs(result)]
 
 
+POLICY_LINK = "https://www.gojiphysio.com/policies/#appointments"
+
+
 def _html_body(greeting: str, intro: str, details: list[tuple[str, str]],
                wa_intro: str, signoff: list[str]) -> str:
     """HTML twin of the plain-text confirmation. The details sit in a table so the
@@ -85,6 +88,8 @@ def _html_body(greeting: str, intro: str, details: list[tuple[str, str]],
         f'<table role="presentation" cellspacing="0" cellpadding="0" '
         f'style="border-collapse:collapse;font-size:14px">{rows}</table>'
         f'<p>{escape(wa_intro)}<br><a href="{wa}">{wa}</a></p>'
+        f'<p>Please give us at least 24 hours\' notice: see our '
+        f'<a href="{POLICY_LINK}">Appointment &amp; Cancellation Policy</a>.</p>'
         f"<p>See you soon,<br>{sign}<br>"
         f'Find us on Google Maps: <a href="{maps}">{maps}</a></p></div>')
 
@@ -269,6 +274,9 @@ def send_customer_booking_email(result: dict, draft: dict) -> None:
             "",
             wa_intro,
             f"  {WHATSAPP_LINK}",
+            "",
+            "Please give us at least 24 hours' notice: see our Appointment & "
+            f"Cancellation Policy at {POLICY_LINK}",
             "",
             "See you soon,",
             *signoff,

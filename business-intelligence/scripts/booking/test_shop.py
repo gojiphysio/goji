@@ -222,8 +222,8 @@ def test_terms_tick_box_only_when_enabled(monkeypatch):
     monkeypatch.setenv("SHOP_STRIPE_TOS", "1")
     params = _p(shop.checkout_params([{"key": "socks-girl-grip"}], PRICES, "https://x"))
     assert params["consent_collection[terms_of_service]"] == "required"
-    assert "/shop/policies/" in params["custom_text[terms_of_service_acceptance][message]"]
-    assert "/shop/policies" in params["custom_text[submit][message]"]
+    assert "/policies/#shop" in params["custom_text[terms_of_service_acceptance][message]"]
+    assert "gojiphysio.com/policies" in params["custom_text[submit][message]"]
 
 
 def test_stripe_shipping_and_fee_reach_the_invoice():

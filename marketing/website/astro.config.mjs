@@ -96,6 +96,8 @@ export default defineConfig({
         !page.includes("/search") &&
         !page.includes("/links") &&
         !page.includes("/shop/thanks") &&
+        // Old policy URLs are forwarding pages to /policies/ (PolicyRedirect).
+        !["/privacy/", "/terms/", "/shop/policies/"].some((p) => page.endsWith(p)) &&
         !closedJobPaths.some((p) => page.endsWith(p)) &&
         (blogHasPosts || !page.includes("/blog")),
       serialize: (item) => {

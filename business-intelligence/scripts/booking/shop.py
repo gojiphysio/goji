@@ -63,9 +63,9 @@ WEBHOOK_TOLERANCE_S = 300
 PRICE_CACHE_S = 300
 MAX_QTY = 10
 VOUCHER_MIN, VOUCHER_MAX = 50, 2000  # SGD, same bounds as the voucher Payment Link
-POLICY_URL = "https://www.gojiphysio.com/shop/policies/"
+POLICY_URL = "https://www.gojiphysio.com/policies/#shop"
 SUBMIT_MESSAGE = ("By paying you agree to Goji's Shop & Purchase Policy "
-                  "(gojiphysio.com/shop/policies). We'll WhatsApp you within 3–5 working days "
+                  "(gojiphysio.com/policies). We'll WhatsApp you within 3–5 working days "
                   "to arrange your sessions or voucher, or when your order is ready to collect.")
 # Stripe's own "I agree" tick box. Needs the policy URL saved as the Terms of
 # service URL in the Stripe Dashboard (Settings > Business > Public details)

@@ -81,6 +81,7 @@ CLINIC_ADDRESS_NOTE = "(outer ring of the mall)"
 POLICY = ("Please give us at least 24 hours' notice if you need to reschedule or "
           "cancel. A $50 fee applies to cancellations made within 24 hours and to "
           "missed appointments without prior notice.")
+POLICY_LINK = "https://www.gojiphysio.com/policies/#appointments"
 
 # Plato appointment type (code_Bottom) -> the words the email uses. Mirrors
 # stg/03_appointments.sql; an unknown code falls back to a plain "appointment".
@@ -383,7 +384,8 @@ def render_text(appt: Appointment, kind: str, form_url: str | None) -> str:
                   form_url, ""]
     lines += ["Home visit" if appt.home else "Where", *_where_lines(appt), ""]
     lines += ["Changes and cancellations", POLICY,
-              f"To change or cancel, WhatsApp us on {WHATSAPP_NUMBER}:", WHATSAPP_LINK, ""]
+              f"To change or cancel, WhatsApp us on {WHATSAPP_NUMBER}:", WHATSAPP_LINK,
+              f"Our Appointment & Cancellation Policy: {POLICY_LINK}", ""]
     lines += ["This appointment is in the attached calendar invite.", "",
               "See you soon,", "Team Goji Physiotherapy"]
     return "\n".join(lines)
@@ -432,7 +434,8 @@ def render_html(appt: Appointment, kind: str, form_url: str | None) -> str:
         f'<p style="margin:24px 0 4px;font-weight:bold">{where_title}</p><p style="margin:0">{where}</p>'
         f'<p style="margin:24px 0 4px;font-weight:bold">Changes and cancellations</p>'
         f'<p style="margin:0">{escape(POLICY)}<br>To change or cancel, WhatsApp us on '
-        f'<a href="{wa}">{escape(WHATSAPP_NUMBER)}</a>.</p>'
+        f'<a href="{wa}">{escape(WHATSAPP_NUMBER)}</a>. See our '
+        f'<a href="{POLICY_LINK}">Appointment &amp; Cancellation Policy</a>.</p>'
         '<p style="margin:24px 0 0">This appointment is in the attached calendar invite.</p>'
         '<p>See you soon,<br>Team Goji Physiotherapy</p></div>')
 
