@@ -55,7 +55,7 @@ CUSTOM_FIELDS = {
     "merch": [],
 }
 # Items with "delivery": true ask for an optional address (blank = collect).
-DELIVERY_FIELD = [{"key": "delivery", "label": "Home delivery address (blank = collect in clinic)", "optional": True}]
+DELIVERY_FIELD = [{"key": "delivery", "label": "Home delivery address", "optional": True}]
 
 
 def _flatten(data, prefix=""):

@@ -312,9 +312,9 @@ def _check_doctor(plato, invoice_id: str, want: str) -> None:
                         "plato_doctor")
 
 
-# Items we'll deliver if the buyer gives an address (else collected at the clinic).
+# Items we deliver if the buyer ticks the optional address field (else collected at the clinic).
 DELIVERABLE = {"gift-box-postpartum"}
-DELIVERY_LABEL = "Home delivery address (blank = collect in clinic)"
+DELIVERY_LABEL = "Home delivery address"
 
 
 def checkout_params(cart: list[dict], prices: dict[str, dict], origin: str,
