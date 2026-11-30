@@ -1,6 +1,6 @@
 ---
 /**
- * /shop: The Goji Shop. Page order (keep it): hero, section nav, the gift box
+ * /shop: The Goji Shop. Page order (keep it): hero, section nav, the postpartum gift
  * (flagship), The Goji Sock Club, "More ways to move" (Private Pilates, then
  * Clinical Pilates & S&C), gift vouchers, "Good to know" (all the purchase
  * logistics live here, not in the hero), "Need a little help?". Catalogue:
@@ -77,7 +77,7 @@ const schema = {
       itemOffered: {
         "@type": "Product",
         name: SEASONAL.name,
-        description: "A postpartum gift box from Goji in Singapore: a new mum gift and mother and baby gift set with everyday comforts, baby gifts and exclusive partner perks.",
+        description: "The Goji Mama Postpartum Gift from Goji in Singapore: a women's health physiotherapy teleconsult and printed postpartum recovery guide, paired with a gift box for mum and baby.",
         image: `https://www.gojiphysio.com${SEASONAL.photo.src}`,
         brand: { "@type": "Brand", name: "Goji" },
       },
@@ -94,8 +94,8 @@ const schema = {
 ---
 
 <BaseLayout
-  title="Postpartum Gift Box Singapore, Pilates Packs and Socks | Goji"
-  description="The Goji Mama postpartum gift box for new mums in Singapore, plus Goji Girl and Goji Gang grip socks, Pilates packages and gift vouchers. Card or PayNow."
+  title="Postpartum Gift Singapore, Pilates Packs and Socks | Goji"
+  description="The Goji Mama Postpartum Gift for new mums in Singapore, plus Goji Girl and Goji Gang grip socks, Pilates packages and gift vouchers. Card or PayNow."
   schema={schema}
 >
   <section class="shop-hero">
@@ -122,7 +122,6 @@ const schema = {
         {/* Head (name, blurb, clinical care) comes before the photo so phones see the
             care panel first; on wide screens the photo sits left of both halves. */}
         <div class="shop-feature__body shop-feature__head">
-          {SEASONAL.label && <p class="shop-feature__label">{SEASONAL.label}</p>}
           <h2 class="shop-feature__title">{SEASONAL.name}</h2>
           <p class="shop-tagline">{SEASONAL.tagline}</p>
           {SEASONAL.blurb.map((t) => <p class="shop-feature__blurb">{t}</p>)}
@@ -158,7 +157,7 @@ const schema = {
             </div>
           )}
           {SEASONAL.extra && (
-            <div class="shop-feature__incl">
+            <div class="shop-feature__incl shop-feature__perks">
               <h3>{SEASONAL.extra.title}</h3>
               <p>{SEASONAL.extra.text}</p>
             </div>
@@ -223,7 +222,7 @@ const schema = {
                 <div>
                   <p class="shop-opt__price">{v.price ?? "Coming soon"}</p>
                   {o.detail && <p class="shop-opt__detail">{o.detail}</p>}
-                  {socks.physical && <p class="shop-opt__detail">In-clinic collection, or delivered with a gift box</p>}
+                  {socks.physical && <p class="shop-opt__detail">In-clinic collection, or delivered with The Goji Mama Postpartum Gift</p>}
                 </div>
                 {v.status === "buy" && (
                   <Button as="button" data-add={v.key} data-name={o.variants ? `${o.name}, ${v.label}` : o.name}
@@ -352,7 +351,7 @@ const schema = {
           <Icon name="tabler:truck-delivery" class="shop-info__icon" aria-hidden="true" />
           <div>
             <h3>Complimentary delivery</h3>
-            <p>Within Singapore for orders with The Goji Mama Postpartum Gift Box, within 3–5 working days. Anything else in that order comes with it; other orders are for in-clinic collection.</p>
+            <p>Islandwide for orders with The Goji Mama Postpartum Gift, within 3–5 working days. Anything else in that order comes with it; other orders are for in-clinic collection.</p>
           </div>
         </li>
         <li>
@@ -418,7 +417,7 @@ const schema = {
         <label class="fulfil__opt" data-delivery-opt>
           <input class="visually-hidden" type="radio" name="method" value="delivery" required />
           <span class="fulfil__card">
-            <span class="fulfil__head"><span>Complimentary delivery within Singapore</span><span class="fulfil__price">Free</span></span>
+            <span class="fulfil__head"><span>Complimentary islandwide delivery</span><span class="fulfil__price">Free</span></span>
             <span class="fulfil__desc">Your whole order, delivered within 3–5 working days.</span>
           </span>
         </label>
@@ -446,7 +445,7 @@ const schema = {
         <FormField id="f-instr" name="instructions" label="Delivery instructions (optional)" textarea />
       </fieldset>
       <fieldset class="fulfil__fields" data-gift-fields hidden disabled>
-        <FormField id="f-gift" name="gift_message" label="Personalised message (optional)" textarea placeholder="We'll include it with your gift box." />
+        <FormField id="f-gift" name="gift_message" label="Personalised message (optional)" textarea placeholder="We'll include it with your gift." />
       </fieldset>
     </form>
     <div class="cart__foot">
@@ -748,7 +747,7 @@ const schema = {
     color: var(--text-accent);
   }
 
-  /* Flagship: the gift box, one big product block. */
+  /* Flagship: the postpartum gift, one big product block. */
   .shop-feature { background: var(--blush); }
   .shop-feature__grid { display: grid; gap: var(--space-5); }
   .shop-feature__rest > :first-child { margin-top: 0; }
@@ -757,10 +756,6 @@ const schema = {
   .shop-feature__body { max-width: 54ch; }
   .shop-feature__title { margin-bottom: var(--space-2); font-size: var(--fs-h1); }
   .shop-feature__blurb { color: var(--text-muted); line-height: var(--lh-body); margin: 0 0 var(--space-3); }
-  .shop-feature__label {
-    margin: 0 0 var(--space-2); font-size: var(--fs-small); font-weight: var(--weight-semibold);
-    letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-muted);
-  }
   /* The clinical inclusions lead: one tinted panel, deep red heading and icons. */
   .shop-care { margin: var(--space-4) 0 0; padding: var(--space-4); background: var(--linen); border-radius: var(--radius-md); }
   .shop-care__title {
@@ -781,6 +776,13 @@ const schema = {
   .shop-feature__incl li::marker { color: var(--color-primary); }
   .shop-feature__note { color: var(--text-muted); line-height: var(--lh-body); margin: 0 0 var(--space-2); }
   .shop-feature__incl + .shop-feature__note { margin-top: var(--space-4); }
+  /* Three tiers: the care panel leads, the gift box list follows, the partner
+     perks and packaging note sit quietest, in small type. */
+  .shop-feature__incl ul { line-height: 1.5; }
+  .shop-feature__perks { margin-top: var(--space-3); }
+  .shop-feature__perks h3 { font-size: var(--fs-small); margin-bottom: var(--space-1); }
+  .shop-feature__perks p, .shop-feature__note { font-size: var(--fs-small); }
+  .shop-feature__perks + .shop-feature__note { margin-top: var(--space-2); }
   .shop-feature .shop-prod__buy { margin-top: var(--space-5); }
 
   /* Collections: photo-led blocks, alternating sides and surfaces. */

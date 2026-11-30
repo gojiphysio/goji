@@ -114,8 +114,6 @@ export interface ShopCollection {
 export interface ShopFeature {
   id: string;
   key: string;
-  /** A small label above the name. */
-  label?: string;
   /** The product name: the heading and cart line. */
   name: string;
   /** The section-nav label. */
@@ -165,18 +163,17 @@ export interface ShopFeature {
 export const SEASONAL: ShopFeature | undefined = {
   id: "postpartum-gift-box",
   key: "gift-box-postpartum",
-  label: "Developed by women's health physiotherapists",
-  name: "The Goji Mama Postpartum Gift Box",
-  nav: "Gift Box",
+  name: "The Goji Mama Postpartum Gift",
+  nav: "Postpartum Gifts",
   tagline: "Because when a baby is born, a mum is born too.",
   blurb: [
-    "Created by Goji's women's health physiotherapists, a thoughtful gift that brings together clinical care, postpartum recovery essentials and little comforts for mum and baby.",
+    "A thoughtful gift of professional postpartum care, recovery essentials and little comforts for mum and baby.",
   ],
   care: {
     title: "Postpartum Care by Goji",
     items: [
-      { icon: "tabler:video", text: "15-minute 1:1 Women's Health Physiotherapy Teleconsult via Google Meet" },
-      { icon: "tabler:book-2", text: "The Goji Guide to Postpartum Recovery & Diastasis Recti, our exclusive printed resource" },
+      { icon: "tabler:video", text: "15-minute 1:1 Women's Health Physiotherapy Teleconsult" },
+      { icon: "tabler:book-2", text: "The Goji Guide to Postpartum Recovery & Diastasis Recti (our exclusive printed resource)" },
     ],
     how: {
       title: "How the teleconsult works",
@@ -187,7 +184,7 @@ export const SEASONAL: ShopFeature | undefined = {
       ],
     },
   },
-  includedTitle: "Inside your gift box",
+  includedTitle: "Paired with a thoughtfully curated gift box",
   included: [
     "1 x Signature Goji Girl Crew Socks",
     "1 x Goji Massage Ball for Everyday Muscle Relief",
@@ -204,15 +201,15 @@ export const SEASONAL: ShopFeature | undefined = {
   price: "$199",
   wasPrice: "$249",
   priceNote: "Christmas special",
-  detail: "Complimentary delivery within Singapore",
-  banner: "New: Christmas 2026 Special - $199 The Goji Mama Postpartum Gift Box",
+  detail: "Complimentary islandwide delivery.",
+  banner: "New: Christmas 2026 Special - $199 The Goji Mama Postpartum Gift",
   status: "buy",
   physical: true,
   giftMessage: true,
   deliverable: true,
   photo: {
     src: "/photos/shop/gift-box-postpartum.webp",
-    alt: "The Goji Mama postpartum gift box from Goji in Singapore, a mother and baby gift set: Goji Girl crew socks, a Goji massage ball, a PlayYard baby onesie and Roots² Postpartum Blend in a kraft gift box.",
+    alt: "The Goji Mama Postpartum Gift from Goji in Singapore, a mother and baby gift set: Goji Girl crew socks, a Goji massage ball, a PlayYard baby onesie and Roots² Postpartum Blend in a kraft gift box.",
   },
 };
 

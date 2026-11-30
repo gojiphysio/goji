@@ -20,9 +20,9 @@ Plato mapping (POST /invoice, items_others if any, /invoice/payment, /finalize):
     it is billed as a named "other" line at the paid price.
   - payment: mode SHOP_PLATO_PAYMENT_MODE ("Stripe"), ref = PaymentIntent id.
 
-Fulfilment (cart checkouts): an order with physical items (socks, gift box)
+Fulfilment (cart checkouts): an order with physical items (socks, the postpartum gift)
 must pick Pick Up or Delivery on the site before Stripe. Delivery is free and
-only offered when the cart holds a DELIVERABLE_KEYS item (the gift box); the
+only offered when the cart holds a DELIVERABLE_KEYS item (the postpartum gift); the
 rest of that order (socks, say) goes out with it. The choice,
 recipient, address, instructions and any gift message ride on the Checkout
 Session's metadata (validated in fulfilment_meta), so they come back with the
@@ -423,7 +423,7 @@ def fulfilment_meta(keys: list[str], fulfilment, gift_message) -> dict[str, str]
         if method not in ("pickup", "delivery"):
             raise ShopError("choose pick up or delivery", "bad_request")
         if method == "delivery" and not DELIVERABLE_KEYS.intersection(keys):
-            raise ShopError("delivery is only available for the gift box", "bad_request")
+            raise ShopError("delivery is only available with the postpartum gift", "bad_request")
         meta["fulfilment"] = method
         if method == "delivery":
             to_buyer = bool(f.get("recipient_is_buyer"))
