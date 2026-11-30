@@ -74,7 +74,7 @@ export interface ShopOption {
   /** Price-list rows sharing a group ("1:1" / "2:1") show under a group switch. */
   group?: string;
   /** Sessions in a pack. The page works out the per-session price and the saving
-   *  against the group's single session from the published prices. */
+   *  against the group's ala-carte session from the published prices. */
   sessions?: number;
   /** Full name for the cart line when `name` only reads well under its group. */
   cartName?: string;
@@ -153,9 +153,8 @@ export const SEASONAL: ShopFeature | undefined = {
   key: "gift-box-postpartum",
   name: "The Goji Mama Postpartum Gift Box",
   nav: "Gift Box",
-  tagline: "A little love for a whole new chapter.",
+  tagline: "Because when a baby is born, a mum is born too.",
   blurb: [
-    "Because when a baby is born, a mum is born too.",
     "We've brought together some of our favourite postpartum essentials, everyday comforts and little treats for both mum and baby, thoughtfully curated for the early days of motherhood.",
   ],
   included: [
@@ -194,8 +193,8 @@ export const SHOP_NAV: { href: string; label: string }[] = [
 
 /** The 1:1 / 2:1 switch on the session collections. */
 const SESSION_GROUPS = [
-  { id: "1:1", label: "1:1 Private" },
-  { id: "2:1", label: "2:1 Duo", hint: "Prices are for two participants." },
+  { id: "1:1", label: "1:1 Solo" },
+  { id: "2:1", label: "2:1 Duet", hint: "Prices are for two participants." },
 ];
 
 export const SHOP: ShopCollection[] = [
@@ -256,10 +255,10 @@ export const SHOP: ShopCollection[] = [
     photo: { src: "/photos/services/private-pilates.webp", alt: "A client on the reformer during a Private Pilates session at Goji." },
     groups: SESSION_GROUPS,
     options: [
-      { key: "pp-1to1-1", group: "1:1", sessions: 1, name: "Single Session", cartName: "Private Pilates 1:1, single session", price: "$160", status: "buy", slug: "web-pay-pp-1to1-1" },
+      { key: "pp-1to1-1", group: "1:1", sessions: 1, name: "Ala-carte", cartName: "Private Pilates 1:1, ala-carte", price: "$160", status: "buy", slug: "web-pay-pp-1to1-1" },
       { key: "pp-1to1-5", group: "1:1", sessions: 5, name: "5-Session Pack", cartName: "Private Pilates 1:1, 5-session pack", price: "$750", status: "buy", slug: "web-pay-pp-1to1-5" },
       { key: "pp-1to1-10", group: "1:1", sessions: 10, name: "10-Session Pack", cartName: "Private Pilates 1:1, 10-session pack", price: "$1,400", status: "buy", slug: "web-pay-pp-1to1-10" },
-      { key: "pp-2to1-1", group: "2:1", sessions: 1, name: "Single Session", cartName: "Private Pilates 2:1, single session", price: "$210", status: "buy", slug: "web-pay-pp-2to1-1" },
+      { key: "pp-2to1-1", group: "2:1", sessions: 1, name: "Ala-carte", cartName: "Private Pilates 2:1, ala-carte", price: "$210", status: "buy", slug: "web-pay-pp-2to1-1" },
       { key: "pp-2to1-5", group: "2:1", sessions: 5, name: "5-Session Pack", cartName: "Private Pilates 2:1, 5-session pack", price: "$1,000", status: "buy", slug: "web-pay-pp-2to1-5" },
       { key: "pp-2to1-10", group: "2:1", sessions: 10, name: "10-Session Pack", cartName: "Private Pilates 2:1, 10-session pack", price: "$1,900", status: "buy", slug: "web-pay-pp-2to1-10" },
     ],
@@ -278,10 +277,10 @@ export const SHOP: ShopCollection[] = [
     photo: { src: "/photos/services/strength-conditioning.webp", alt: "A woman training with a kettlebell during a Goji Strength & Conditioning session." },
     groups: SESSION_GROUPS,
     options: [
-      { key: "cpsc-1to1-1", group: "1:1", sessions: 1, name: "Single Session", cartName: "Clinical Pilates & S&C 1:1, single session", price: "$180", status: "buy", slug: "web-pay-cpsc-1to1-1" },
+      { key: "cpsc-1to1-1", group: "1:1", sessions: 1, name: "Ala-carte", cartName: "Clinical Pilates & S&C 1:1, ala-carte", price: "$180", status: "buy", slug: "web-pay-cpsc-1to1-1" },
       { key: "cpsc-1to1-5", group: "1:1", sessions: 5, name: "5-Session Pack", cartName: "Clinical Pilates & S&C 1:1, 5-session pack", price: "$850", status: "buy", slug: "web-pay-cpsc-1to1-5" },
       { key: "cpsc-1to1-10", group: "1:1", sessions: 10, name: "10-Session Pack", cartName: "Clinical Pilates & S&C 1:1, 10-session pack", price: "$1,600", status: "buy", slug: "web-pay-cpsc-1to1-10" },
-      { key: "cpsc-2to1-1", group: "2:1", sessions: 1, name: "Single Session", cartName: "Clinical Pilates & S&C 2:1, single session", price: "$230", status: "buy", slug: "web-pay-cpsc-2to1-1" },
+      { key: "cpsc-2to1-1", group: "2:1", sessions: 1, name: "Ala-carte", cartName: "Clinical Pilates & S&C 2:1, ala-carte", price: "$230", status: "buy", slug: "web-pay-cpsc-2to1-1" },
       { key: "cpsc-2to1-5", group: "2:1", sessions: 5, name: "5-Session Pack", cartName: "Clinical Pilates & S&C 2:1, 5-session pack", price: "$1,100", status: "buy", slug: "web-pay-cpsc-2to1-5" },
       { key: "cpsc-2to1-10", group: "2:1", sessions: 10, name: "10-Session Pack", cartName: "Clinical Pilates & S&C 2:1, 10-session pack", price: "$2,100", status: "buy", slug: "web-pay-cpsc-2to1-10" },
     ],

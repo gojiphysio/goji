@@ -100,7 +100,6 @@ const schema = {
     <div class="container shop-hero__grid">
       <div class="shop-hero__text">
         <h1 class="shop-hero__title">The Goji Shop</h1>
-        <p class="shop-hero__headline">The Good Stuff, by Goji</p>
         <p class="shop-hero__lead">Thoughtful gifts, feel-good essentials and more ways to move with Goji.</p>
       </div>
       <div class="shop-hero__sprig" aria-hidden="true">
@@ -124,7 +123,7 @@ const schema = {
         <div class="shop-feature__body">
           <h2 class="shop-feature__title">{SEASONAL.name}</h2>
           <p class="shop-tagline">{SEASONAL.tagline}</p>
-          {SEASONAL.blurb.map((t, k) => <p class:list={["shop-feature__blurb", k === 0 && "shop-feature__blurb--lead"]}>{t}</p>)}
+          {SEASONAL.blurb.map((t) => <p class="shop-feature__blurb">{t}</p>)}
           {SEASONAL.included && (
             <div class="shop-feature__incl">
               <h3>What's inside</h3>
@@ -679,15 +678,6 @@ const schema = {
   .shop-hero__grid { display: grid; gap: var(--space-5); align-items: center; }
   .shop-hero__text { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2); }
   .shop-hero__title { margin: 0; font-size: var(--fs-h1); }
-  .shop-hero__headline {
-    margin: 0;
-    font-family: var(--font-display);
-    font-variation-settings: var(--font-display-axes);
-    font-weight: var(--weight-display);
-    font-size: var(--fs-h3);
-    line-height: var(--lh-snug);
-    color: var(--text-accent);
-  }
   .shop-hero__lead { margin: var(--space-1) 0 0; color: var(--text-muted); line-height: var(--lh-body); max-width: 46ch; }
   .shop-hero__sprig { display: none; justify-self: center; width: min(100%, 220px); }
 
@@ -736,7 +726,6 @@ const schema = {
   .shop-feature__body { max-width: 54ch; }
   .shop-feature__title { margin-bottom: var(--space-2); font-size: var(--fs-h1); }
   .shop-feature__blurb { color: var(--text-muted); line-height: var(--lh-body); margin: 0 0 var(--space-3); }
-  .shop-feature__blurb--lead { color: var(--text-default); font-weight: var(--weight-medium); }
   .shop-feature__incl { margin: var(--space-5) 0 0; }
   .shop-feature__incl h3 { font-family: var(--font-body); font-weight: var(--weight-semibold); font-size: var(--fs-body); margin-bottom: var(--space-2); }
   .shop-feature__incl ul { margin: 0; padding-left: 1.2em; color: var(--text-muted); line-height: var(--lh-body); }
@@ -787,7 +776,7 @@ const schema = {
     color: var(--color-primary); text-decoration: underline; text-underline-offset: 0.2em;
   }
 
-  /* Segmented control: 1:1 Private / 2:1 Duo, and the sock sole. */
+  /* Segmented control: 1:1 Solo / 2:1 Duet, and the sock sole. */
   .shop-seg { border: 0; padding: 0; margin: 0; min-width: 0; }
   .shop-seg__label { padding: 0; margin-bottom: var(--space-2); font-size: var(--fs-small); font-weight: var(--weight-semibold); color: var(--text-default); }
   .shop-seg__track {
