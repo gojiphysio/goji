@@ -32,7 +32,8 @@ until `SHOP_PLATO_DRY_RUN=0`; test-mode orders always bill the Plato patient
 
 ## Fulfilment and checkout footer
 Cart checkouts with physical items pick Pick Up (free) or Delivery (flat $20,
-`DELIVERY_FEE_CENTS` in `booking/shop.py`, once per order) on the site; the
+`DELIVERY_FEE_CENTS` in `booking/shop.py`, once per order; waived when the
+order holds a `FREE_DELIVERY_KEYS` item, the gift box, whose price includes it) on the site; the
 booking service validates the choice and address, adds the fee line and stores
 everything on the Checkout Session metadata. Set `SHOP_POLICY_URL` on the
 booking service once the Shop & Purchase Policy page is live: the Stripe footer

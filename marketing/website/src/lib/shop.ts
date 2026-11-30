@@ -37,8 +37,9 @@ export function priceCents(price?: string): number | undefined {
 
 export const VOUCHER_AMOUNTS = [50, 100, 150, 200, 300, 500];
 
-/** Flat delivery fee (SGD), once per order. Display only: the booking service
- *  (shop.py DELIVERY_FEE_CENTS) prices it. */
+/** Flat delivery fee (SGD), once per order, waived when the order holds an item
+ *  with `deliveryIncluded` (the gift box). Display only: the booking service
+ *  (shop.py DELIVERY_FEE_CENTS, FREE_DELIVERY_KEYS) prices it. */
 export const DELIVERY_FEE = 20;
 
 export type ShopStatus = "buy" | "ask" | "soon";
@@ -125,6 +126,10 @@ export interface ShopFeature {
   tagline: string;
   /** Opening paragraphs. */
   blurb: string[];
+  /** A titled list of named services with a line each (the teleconsult, the guide). */
+  care?: { title: string; items: { name: string; text: string }[] };
+  /** Heading over `included` (default "What's inside"). */
+  includedTitle?: string;
   /** "What's inside" list. */
   included?: string[];
   /** An extra block after the list (the partner perks). */
@@ -135,6 +140,9 @@ export interface ShopFeature {
   physical?: boolean;
   /** The cart offers an optional gift message when this is in it. */
   giftMessage?: boolean;
+  /** Delivery is in the price: an order with this in it pays no delivery fee.
+   *  Display only: shop.py FREE_DELIVERY_KEYS prices it. */
+  deliveryIncluded?: boolean;
   price: string;
   /** A previous price, shown struck through beside `price` during a limited
    *  reduction. Display only: Stripe charges `price` (catalog.json). Only use a
@@ -158,29 +166,46 @@ export const SEASONAL: ShopFeature | undefined = {
   nav: "Gift Box",
   tagline: "Because when a baby is born, a mum is born too.",
   blurb: [
-    "We've brought together some of our favourite postpartum essentials, everyday comforts and little treats for both mum and baby, thoughtfully curated for the early days of motherhood.",
+    "Thoughtfully curated by our women's health physiotherapy team, the Goji Mama Gift Box brings together professional guidance, postpartum essentials, everyday comforts and little treats for both mum and baby.",
+    "More than a gift, it's a little extra support for mum as she navigates recovery and a whole new chapter of life.",
   ],
+  care: {
+    title: "Care from Goji",
+    items: [
+      {
+        name: "15-minute Women's Health Physiotherapy Teleconsult",
+        text: "A private, one-to-one consultation with our women's health physiotherapist over Google Meet to discuss postpartum recovery, ask questions and receive personalised guidance on next steps.",
+      },
+      {
+        name: "The Goji Guide to Postpartum Recovery & Diastasis Recti",
+        text: "Our exclusive printed guide, developed by Goji's physiotherapy team to help mums understand abdominal muscle separation and navigate postpartum recovery with greater confidence.",
+      },
+    ],
+  },
+  includedTitle: "Inside your gift box",
   included: [
-    "Signature Goji Girl Crew Socks",
-    "Goji Massage Ball",
-    "Buttery-soft PlayYard Baby Onesie (3–6 months)",
-    "Clinician-formulated Roots² Postpartum Blend",
+    "1 x Signature Goji Girl Crew Socks",
+    "1 x Goji Massage Ball for Everyday Muscle Relief",
+    "1 x Buttery-soft PlayYard Baby Onesie (3–6 months)",
+    "1 x Clinician-formulated Roots² Postpartum Blend (60 capsules)",
   ],
   extra: {
     title: "A little more love",
-    text: "Enjoy exclusive perks from Goji and some of our favourite brands, including Mitera, cheak, The Needy Socks, Kex Society and more.",
+    text: "Enjoy exclusive perks from Goji and some of our favourite partner brands, including Mitera, cheak, The Needy Socks, Kex Society and more.",
   },
   notes: [
-    "Beautifully packed in our signature Goji Gift Box, with the option to include a personalised message.",
+    "Beautifully packaged in our signature Goji Gift Box, with the option to include a personalised message.",
     "For a new mum, a mum-to-be, or a little self-love.",
   ],
   price: "$199",
   wasPrice: "$249",
   priceNote: "Christmas special",
+  detail: "Available for in-clinic collection or delivery. Islandwide delivery included.",
   banner: "New: Christmas 2026 Special - $199 The Goji Mama Postpartum Gift Box",
   status: "buy",
   physical: true,
   giftMessage: true,
+  deliveryIncluded: true,
   photo: {
     src: "/photos/shop/gift-box-postpartum.webp",
     alt: "The Goji Mama postpartum gift box from Goji in Singapore, a mother and baby gift set: Goji Girl crew socks, a Goji massage ball, a PlayYard baby onesie and Roots² Postpartum Blend in a kraft gift box.",

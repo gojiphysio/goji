@@ -36,6 +36,8 @@ const physicalKeys = [
   ...(SEASONAL?.physical ? [SEASONAL.key] : []),
 ];
 const giftKeys = SEASONAL?.giftMessage ? [SEASONAL.key] : [];
+// An order holding one of these pays no delivery fee (shop.py FREE_DELIVERY_KEYS).
+const freeDeliveryKeys = SEASONAL?.deliveryIncluded ? [SEASONAL.key] : [];
 
 const byId = (id: string) => SHOP.find((c) => c.id === id)!;
 const socks = byId("goji-gang-merch");
@@ -124,9 +126,15 @@ const schema = {
           <h2 class="shop-feature__title">{SEASONAL.name}</h2>
           <p class="shop-tagline">{SEASONAL.tagline}</p>
           {SEASONAL.blurb.map((t) => <p class="shop-feature__blurb">{t}</p>)}
+          {SEASONAL.care && (
+            <div class="shop-feature__incl">
+              <h3>{SEASONAL.care.title}</h3>
+              <ul>{SEASONAL.care.items.map((x) => <li><strong>{x.name}:</strong> {x.text}</li>)}</ul>
+            </div>
+          )}
           {SEASONAL.included && (
             <div class="shop-feature__incl">
-              <h3>What's inside</h3>
+              <h3>{SEASONAL.includedTitle ?? "What's inside"}</h3>
               <ul>{SEASONAL.included.map((x) => <li>{x}</li>)}</ul>
             </div>
           )}
@@ -324,7 +332,7 @@ const schema = {
           <Icon name="tabler:truck-delivery" class="shop-info__icon" aria-hidden="true" />
           <div>
             <h3>Islandwide delivery</h3>
-            <p>${DELIVERY_FEE} per order, delivered within 3–5 working days.</p>
+            <p>${DELIVERY_FEE} per order, delivered within 3–5 working days.{SEASONAL?.deliveryIncluded && ` Included with ${SEASONAL.name}.`}</p>
           </div>
         </li>
         <li>
@@ -362,7 +370,7 @@ const schema = {
   </div>
 
   <dialog class="cart" data-cart data-api={api} data-physical={JSON.stringify(physicalKeys)}
-    data-gift={JSON.stringify(giftKeys)} data-fee={DELIVERY_FEE * 100} aria-labelledby="cart-title">
+    data-gift={JSON.stringify(giftKeys)} data-free-delivery={JSON.stringify(freeDeliveryKeys)} data-fee={DELIVERY_FEE * 100} aria-labelledby="cart-title">
     <div class="cart__head">
       <h2 id="cart-title" class="cart__title">Your cart</h2>
       <button type="button" class="cart__close" data-cart-close aria-label="Close cart">×</button>
@@ -390,8 +398,8 @@ const schema = {
         <label class="fulfil__opt">
           <input class="visually-hidden" type="radio" name="method" value="delivery" required />
           <span class="fulfil__card">
-            <span class="fulfil__head"><span>Islandwide delivery</span><span class="fulfil__price">+${DELIVERY_FEE}</span></span>
-            <span class="fulfil__desc">${DELIVERY_FEE} per order, delivered within 3–5 working days.</span>
+            <span class="fulfil__head"><span>Islandwide delivery</span><span class="fulfil__price" data-fee-price>+${DELIVERY_FEE}</span></span>
+            <span class="fulfil__desc" data-fee-desc>${DELIVERY_FEE} per order, delivered within 3–5 working days.</span>
           </span>
         </label>
         <p class="fulfil__error" data-pick-error role="alert" hidden>Choose collection or delivery.</p>
@@ -454,6 +462,8 @@ const schema = {
   const PHYSICAL: string[] = JSON.parse(dlg.dataset.physical || "[]");
   const GIFT: string[] = JSON.parse(dlg.dataset.gift || "[]");
   const FEE = Number(dlg.dataset.fee || 0);
+  const FREE: string[] = JSON.parse(dlg.dataset.freeDelivery || "[]");
+  const feeWaived = () => cart.some((l) => FREE.includes(l.key));
   const form = dlg.querySelector<HTMLFormElement>("[data-fulfil]")!;
   const delivery = form.querySelector<HTMLFieldSetElement>("[data-delivery]")!;
   const giftBox = form.querySelector<HTMLFieldSetElement>("[data-gift-fields]")!;
@@ -474,6 +484,10 @@ const schema = {
     // Mixed cart: the collection/delivery choice covers the products only.
     form.querySelector<HTMLElement>("[data-mixed-hint]")!.hidden = !phys || cart.every((l) => PHYSICAL.includes(l.key));
     if (method()) form.querySelector<HTMLElement>("[data-pick-error]")!.hidden = true;
+    form.querySelector<HTMLElement>("[data-fee-price]")!.textContent = feeWaived() ? "Included" : `+${money(FEE)}`;
+    form.querySelector<HTMLElement>("[data-fee-desc]")!.textContent = feeWaived()
+      ? "Included with your gift box, delivered within 3–5 working days."
+      : `${money(FEE)} per order, delivered within 3–5 working days.`;
   }
   form.addEventListener("change", () => { syncFulfil(); render(); });
   form.addEventListener("input", (e) => {
@@ -484,7 +498,7 @@ const schema = {
   function render() {
     syncFulfil();
     const count = cart.reduce((n, l) => n + l.qty, 0);
-    const fee = delivering() ? FEE : 0;
+    const fee = delivering() && !feeWaived() ? FEE : 0;
     const subtotal = cart.reduce((n, l) => n + l.cents * l.qty, 0);
     const total = subtotal + fee;
     dlg.querySelector<HTMLElement>("[data-cart-fee]")!.hidden = !fee;

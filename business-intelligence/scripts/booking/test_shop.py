@@ -219,15 +219,22 @@ def test_physical_cart_must_choose_pickup_or_delivery():
 
 
 def test_pickup_is_free_and_delivery_adds_one_flat_fee():
-    cart = [{"key": "socks-girl-grip", "qty": 3}, {"key": "gift-box-postpartum", "qty": 2}]
-    pick = _p(shop.checkout_params(cart, BOX, "https://x", None, PICKUP))
+    cart = [{"key": "socks-girl-grip", "qty": 3}, {"key": "pp-1to1-5", "qty": 1}]
+    pick = _p(shop.checkout_params(cart, PRICES, "https://x", None, PICKUP))
     assert "line_items[2][price_data][unit_amount]" not in pick and pick["metadata[fulfilment]"] == "pickup"
     assert not any(k.startswith("metadata[address") for k in pick)
-    dlv = _p(shop.checkout_params(cart, BOX, "https://x", None, DELIVERY))
+    dlv = _p(shop.checkout_params(cart, PRICES, "https://x", None, DELIVERY))
     assert dlv["line_items[2][price_data][unit_amount]"] == "2000" and dlv["line_items[2][quantity]"] == "1"
     assert dlv["line_items[2][price_data][product_data][metadata][goji_key]"] == "delivery"
     assert "line_items[3][quantity]" not in dlv
     assert dlv["metadata[recipient_phone]"] == "81234567" and dlv["metadata[address_postal]"] == "786001"
+
+
+def test_gift_box_includes_delivery_for_the_whole_order():
+    cart = [{"key": "socks-girl-grip", "qty": 1}, {"key": "gift-box-postpartum", "qty": 1}]
+    dlv = _p(shop.checkout_params(cart, BOX, "https://x", None, DELIVERY))
+    assert "line_items[2][quantity]" not in dlv
+    assert dlv["metadata[fulfilment]"] == "delivery" and dlv["metadata[address_postal]"] == "786001"
 
 
 def test_services_and_vouchers_never_get_a_delivery_fee():

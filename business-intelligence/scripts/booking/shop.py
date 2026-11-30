@@ -22,7 +22,8 @@ Plato mapping (POST /invoice, items_others if any, /invoice/payment, /finalize):
 
 Fulfilment (cart checkouts): an order with physical items (socks, gift box)
 must pick Pick Up or Delivery on the site before Stripe. Delivery adds one flat
-DELIVERY_FEE line per order, priced here, never by the browser. The choice,
+DELIVERY_FEE line per order, priced here, never by the browser, unless the
+order holds an item whose price includes delivery (FREE_DELIVERY_KEYS). The choice,
 recipient, address, instructions and any gift message ride on the Checkout
 Session's metadata (validated in fulfilment_meta), so they come back with the
 paid session and go on the Plato invoice notes and the team email. The team
@@ -78,6 +79,7 @@ VOUCHER_MIN, VOUCHER_MAX = 50, 2000  # SGD, same bounds as the voucher Payment L
 PHYSICAL_PREFIXES = ("socks-", "gift-box-")
 GIFT_KEYS = {"gift-box-postpartum"}          # these carts may add a gift message
 DELIVERY_FEE_CENTS = 2000                    # flat, once per delivered order
+FREE_DELIVERY_KEYS = {"gift-box-postpartum"} # delivery is in their price: no fee line
 DELIVERY_KEY = "delivery"
 # Footer under Stripe's Pay button, by what the order holds.
 SUBMIT_MESSAGES = {
@@ -510,7 +512,7 @@ def checkout_params(cart: list[dict], prices: dict[str, dict], origin: str,
                 raise ShopError("voucher amount out of range", "bad_request")
             cents = amount * 100
         params += _line(n, p.get("name") or key, cents, qty, key, p.get("plato_item"))
-    if meta.get("fulfilment") == "delivery":
+    if meta.get("fulfilment") == "delivery" and not FREE_DELIVERY_KEYS.intersection(keys):
         params += _line(n + 1, "Delivery (Singapore)", DELIVERY_FEE_CENTS, 1, DELIVERY_KEY, None)
     # The purchaser's name, email and mobile are Stripe's own fields; only a
     # voucher asks one more thing.
