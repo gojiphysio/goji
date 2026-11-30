@@ -13,11 +13,35 @@ action on both seeds. Nothing is production-ready yet, for three reasons: interi
 smooth modern 3D rather than PS2, the 15-second take breaks after 4.75 s, and the cast
 turnarounds are unreviewed (cast fidelity is **not assessed** throughout).
 
+## Update 30 November: walking motion
+
+You flagged the walks as stiff and wooden. The cause was my Blender walk cycle, not H3. With the
+full-body Blender clip as `<Video 1>`, H3 copied that crude rig's motion faithfully. Episode 1's
+approved walk came from LTX animating a single still from one prompt line ("loose confident swagger
+and alternating natural steps, her purse swinging gently"), then played 1.09× faster in the edit.
+
+T01, two seeds each, compared with the Episode 1 walk:
+
+| Variant | Body motion from | Gait vs Episode 1 | Full T01 action | Min/take |
+|---|---|---|---|---|
+| W0 (earlier clay takes) | Blender walk cycle | Short, even steps, arms hanging | 2/2 | 25–30 |
+| **W1** H3, Episode 1 still + prompt, no guide | H3 | Natural: full stride, hip sway, bag swing | **2/2** | **18** |
+| W2 H3, path-marker guide (grey pillars) | H3 | Natural | 2/2 | 25–31 |
+| W3 LTX 2.5, the Episode 1 recipe | LTX | Natural | 0/2: commuter walks alongside / extra NPC, marker changed | 3–4 |
+
+**New recommendation for any shot where people walk or move freely:** W1, meaning H3 from a styled
+look frame plus the six-section prompt with a motion sentence, no Blender body guide. Use W2's
+marker guide only when exact paths or timing matter more than the camera; in W2 the camera
+followed the still more than the markers. Keep the full Blender guide for contact moments only (bag
+placement), and expect stiffer bodies there. Speed walks up ~1.1–1.2× in the edit, as Episode 1 did.
+LTX is about 8× cheaper and walks just as naturally, but it did not hold the NPC choreography and
+drifted toward realistic people, so it is not the default for multi-person shots.
+
 ## Recommendation per kind of shot
 
 | Shot type | Use | Evidence |
 |---|---|---|
-| Walk with NPCs, occlusion, rear-follow camera | Draft recipe, six-section prompt, Blender `<Video 1>` with NPCs as grey clay | T01 clay: 2/2 complete, all humans in one look |
+| Walk with NPCs, occlusion, rear-follow camera | **W1** (30 Nov): styled look frame + six-section prompt with a motion sentence, no body guide | T01 W1: 2/2 complete with a natural walk; the clay-guided takes walked stiffly |
 | Hand–prop contact (bag on table) | Same, with the prop staged above occluders in camera | T02 v2: 4/4 contacts held (B and L); original guide 1/4 |
 | Two-character interaction with turn and gesture | Same | Turn and gesture followed the guide in every take |
 | Sustained action longer than 8 s | Plan 8 s takes or deliberate cuts; continuation from a clean tail (one join gave 9.13 s clean) | T03 native 15 s: clean 4.75 s only |

@@ -696,6 +696,32 @@ if CLAY:
             o.data.materials.append(cm)
     OUT = OUT.parent / f'{SCENE}clay'
     OUT.mkdir(exist_ok=True)
+MARKERS = '--markers' in argv
+if MARKERS:
+    # Path-only guide: every limb and the bag hidden; each person becomes one plain grey
+    # upright marker that follows their root path. Camera, set and timing unchanged, so
+    # the generator gets where people go but no body pose to copy.
+    mk = bpy.data.materials.new('marker clay')
+    mk.use_nodes = True
+    mk.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (.62, .62, .62, 1)
+    mk.node_tree.nodes['Principled BSDF'].inputs['Roughness'].default_value = .9
+    for o in bpy.data.objects:
+        par = o.parent
+        if o.type == 'MESH' and par is not None and (par.type == 'ARMATURE' or 'handbag' in par.name):
+            o.hide_render = True
+    for mo in motions:
+        f = mo.fig
+        bpy.ops.mesh.primitive_cylinder_add(vertices=12, radius=.2 * f.scale, depth=f.h * .95, location=(0, 0, 0))
+        cap = bpy.context.object
+        cap.name = f.name + ' path marker'
+        cap.data.materials.append(mk)
+        for fr in range(n):
+            sc.frame_set(fr)
+            x, y = f.arm.matrix_world.translation.x, f.arm.matrix_world.translation.y
+            cap.location = (x, y, f.h * .95 / 2)
+            cap.keyframe_insert('location', frame=fr)
+    OUT = OUT.parent / f'{SCENE}mark'
+    OUT.mkdir(exist_ok=True)
 if RENDER != 'none':
     frames = range(n) if RENDER == 'all' else [int(x * (n - 1) / 7) for x in range(8)]
     (OUT / 'frames').mkdir(exist_ok=True)

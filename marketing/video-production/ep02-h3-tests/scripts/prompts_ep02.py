@@ -216,6 +216,54 @@ LOOK_L = ("<Subject 1> is the original 2004 PlayStation 2 game look of <Picture 
           "and a short draw distance; the people of <Picture 1> and <Picture 2> are rebuilt in this look.")
 out['t02/L'] = out['t02/B'].replace(LOOK, LOOK_L)
 assert out['t02/L'] != out['t02/B']
+# ---- Walking-motion test (30 Nov): who decides how the body moves.
+SWAGGER = ("She walks with a loose, confident swagger: hips swaying, shoulders counter-rotating against her steps, arms "
+           "swinging naturally and alternating natural steps, with the handbag swinging gently from her left hand.")
+NPC_GAIT = "Each passer-by walks with a relaxed, natural gait."
+# W1: H3 from the Episode 1 street still (first frame + only reference) and the description.
+W1 = "\n\n".join([
+ "subject_definitions:\n"
+ "<Subject 1> is the original 2004 PlayStation 2 game look of <Picture 1>: angular low-poly character meshes with simple joint deformation, flat painted textures with visible texel detail, simple diffuse shading, warm hazy light and a short draw distance.\n"
+ "<Subject 2> is the Goji girl in <Picture 1>: an adult woman with a long black ponytail, a maroon sleeveless athletic top, matching maroon fitted leggings and white trainers, built as an angular PS2 character mesh with painted skin.\n"
+ "<Subject 3> is her single structured black handbag with a short top handle and a small gold clasp, carried in her left hand in <Picture 1>.\n"
+ "<Subject 4> is the Singapore pavement in <Picture 1>: a bus shelter on the left, a road with double yellow lines and an SBS Transit bus on the right, rain trees and cream and red HDB blocks.\n"
+ + NPC1.replace('<Subject 8>', '<Subject 5>') + "\n" + NPC2.replace('<Subject 9>', '<Subject 6>'),
+ "summary:\n[keyframe completion] One continuous eight-second rear-follow walking shot in the look of <Subject 1> that starts exactly on <Picture 1>. <Subject 2>, carrying <Subject 3>, walks away from the camera along <Subject 4> past <Subject 5>, is briefly hidden as <Subject 6> crosses in front of the camera, reappears unchanged and stops on a yellow floor marker.",
+ "retention_analysis:\n<Picture 1> (first frame of [Shot 1]): fully_preserved - the video opens on this exact frame.\n"
+ "<Subject 1> (appears in [Shot 1]): fully_preserved - every surface and every person keeps the painted PS2 style of <Picture 1>.\n"
+ "<Subject 2> (appears in [Shot 1]): fully_preserved - ponytail, maroon top, maroon leggings and white trainers stay unchanged.\n"
+ "<Subject 3> (appears in [Shot 1]): fully_preserved - one black handbag with a gold clasp, always in her left hand.\n"
+ "<Subject 4> (appears in [Shot 1]): fully_preserved - shelter, road, bus, trees and blocks stay fixed in place.\n"
+ "<Subject 5> (appears in [Shot 1]): fully_preserved - light-blue shirt and khaki trousers stay unchanged.\n"
+ "<Subject 6> (appears in [Shot 1]): fully_preserved - yellow cap, yellow polo and grey trousers stay unchanged.",
+ "detailed_description:\n" + STYLE + "\n[Shot 1] At 0.00 seconds the video is exactly <Picture 1>. The camera follows behind and slightly above <Subject 2>, the woman with the long black ponytail, maroon sleeveless top, maroon leggings and white trainers, as she walks straight along the pavement of <Subject 4>, away from the camera. " + SWAGGER +
+ " The bus shelter passes on the left and the SBS bus drives on ahead down the road on the right. <Subject 5>, the commuter in the light-blue shirt and khaki trousers, walks toward the camera on the right side of the pavement, passes the girl on her right and leaves the frame past the camera. Next, <Subject 6>, the passer-by in the yellow cap and yellow polo, steps out from the bus shelter on the left and crosses the pavement from left to right between the camera and the girl, hiding her for a moment, then stands at the kerb on the right. " + NPC_GAIT +
+ " The girl reappears with the same ponytail, maroon outfit, white trainers and the same black handbag in her left hand, keeps walking, slows and stops with both feet on a round yellow marker painted on the pavement, and stands still. The camera keeps the same distance, height and heading behind her, moving forward with her and coming to rest as she stops. These three people and the bus driver are the only people in view, and every surface keeps the painted PS2 look of <Subject 1>.",
+ "overall_soundscape:\n" + SCENES['t01']['sound'],
+ "non_diegetic_music:\nN/A"])
+# W2: T01 six-section prompt with a path-marker guide: the clip gives paths and camera only.
+VIDEO_MARK = ("<Video 1> is the Blender layout clip that defines each person's path, position, timing and the camera; every "
+              "person in it is a plain grey upright pillar that marks position only; body movement and appearance come from "
+              "the description and <Subject 1>.")
+RET_MARK = ("<Video 1> (paths, timing and camera): attribute_transfer - paths, spacing and camera are transferred; each "
+            "person's body movement comes from the description and their look from <Subject 1>.")
+W2 = six('t01').replace(VIDEO, VIDEO_MARK).replace(RET['VIDEO'], RET_MARK)
+W2 = W2.replace("at an easy steady pace.", "at an easy steady pace. " + SWAGGER).replace(
+    "These three people are the only people in view", NPC_GAIT + " These three people are the only people in view")
+assert W2.count(SWAGGER) == 1 and VIDEO_MARK in W2
+# W3: the Episode 1 LTX prose recipe (goji-reel-animation-v8 jobs.json, 01-swagger) plus the T01 events.
+W3 = ("A continuous shot rendered as original 2004 GTA San Andreas PS2 gameplay: low-polygon characters, angular geometry, "
+      "simple diffuse textures and warm baked lighting. Preserve the reference character, maroon yoga outfit, black ponytail, "
+      "black purse and environment. The young woman walks forward with a loose confident swagger and alternating natural "
+      "steps, her purse swinging gently. The camera follows directly behind at a constant distance. The SBS bus continues "
+      "away. Her back remains toward the camera. A commuter in a light-blue shirt and khaki trousers walks toward the camera "
+      "on her right and passes her. A passer-by in a yellow cap and yellow polo shirt steps out of the bus shelter and crosses "
+      "in front of the camera from left to right, briefly hiding her, then stands at the kerb. She slows and stops on a round "
+      "yellow marker painted on the pavement. No music, dialogue, captions or HUD.")
+
+out['t01/W1'] = W1
+out['t01/W2'] = W2
+out['t01/W3'] = W3
 (ROOT / 'prompts').mkdir(exist_ok=True)
 (ROOT / 'prompts' / 'ep02-prompts.json').write_text(json.dumps(out, indent=1))
 for k, v in out.items():

@@ -10,6 +10,8 @@ Variants (one change per step):
   D  B with the Blender depth pass through Fun ControlNet Union instead of <Video 1> (strength 1.0)
   D2 D at ControlNet strength 2.0 (after D at 1.0 ignored the depth layout)
   L  B with the look Subject anchored to <Picture 3> (street) only
+  W1 Episode 1 street still as the only reference and anchored first frame; motion from the prompt (no guide)
+  W2 t01mark path-marker guide as <Video 1>; body motion from the prompt
   CONT  continuation of the selected native T03 take (anchors its last 22 frames at frame_idx 0)
   P  smoke: 2 steps, 124 frames, 288x512, B graph (validates loading only; never scored)
 
@@ -26,7 +28,7 @@ PRIVATE = Path('/Users/tidepool/Projects/goji-ep02-runtime/takes')
 URL = 'http://127.0.0.1:8195'
 REFS = ROOT.parents[0] / 'skills/goji-gta-video/assets'
 REF_IMAGES = ['ep01-reception.png', 'ep01-therapist-back.png', 'ep01-street.png']
-FRAMES = {'t01': 192, 't01clay': 192, 't02': 192, 't02v2': 192, 't03': 362, 'CONT': 192}
+FRAMES = {'t01': 192, 't01clay': 192, 't01mark': 192, 't02': 192, 't02v2': 192, 't03': 362, 'CONT': 192}
 PROMPTS = json.loads((ROOT / 'prompts/ep02-prompts.json').read_text())
 GUIDES = json.loads((ROOT / 'guides.json').read_text())
 CONT_SOURCE = ROOT / 'takes' / 'cont-source.json'  # {"take": "t03-B-s1017"} chosen after review
@@ -79,7 +81,8 @@ def build(take):
         '14': node('SaveVideo', video=['13', 0], filename_prefix=f'goji-ep02/{take}', format='mp4', **{'format.codec': 'h264'}),
     }
     inputs = []
-    for i, f in enumerate(REF_IMAGES):
+    ref_images = ['ep01-street.png'] if variant == 'W1' else REF_IMAGES  # W1: the Episode 1 still only
+    for i, f in enumerate(ref_images):
         name = stage_input(REFS / f, f'ep02-{f}')
         g[str(20 + i)] = node('LoadImage', image=name)
         g['6']['inputs'][f'ref_images.ref_image_{i}'] = [str(20 + i), 0]
@@ -96,7 +99,12 @@ def build(take):
         inputs.append({'role': label, 'path': gd['path'], 'sha256': gd['sha256'], 'source_frames': gd['source_frames']})
         return [comp_node, 0]
 
-    if variant in ('A', 'B', 'C', 'L', 'P'):
+    if variant == 'W1':
+        # The same still is also anchored as the first frame (keyframe completion).
+        g['42'] = node('MiniMaxH3AddGuide', positive=['6', 0], vae=['3', 0], latent=['6', 1], image=['20', 0], frame_idx=0)
+        g['7']['inputs']['conditioning'] = ['42', 0]
+        inputs.append({'role': 'AddGuide first frame (frame_idx 0)', 'path': inputs[0]['path'], 'sha256': inputs[0]['sha256']})
+    if variant in ('A', 'B', 'C', 'L', 'P', 'W2'):
         g['6']['inputs']['ref_videos.ref_video_0'] = video_input(f'{scene}/layout', '<Video 1> Blender layout', '30', '31')
     if variant in ('D', 'D2'):
         ctrl = video_input(f'{scene}/depth', 'Fun ControlNet depth control_video', '30', '31')

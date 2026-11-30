@@ -75,6 +75,9 @@ into approved series canon.
 **User-selected default, 25 November 2026:** use **H3 Ref2VA with a continuous
 video reference** for this series, especially complex action, interactions,
 occlusions or camera movement. Keep Blender as the motion and camera foundation.
+**For people walking or moving freely, start from a styled look frame and the prompt with no body
+guide**: a Blender walk cycle as `<Video 1>` is copied faithfully and looks wooden (Episode 2 tests,
+30 Nov). Keep the full Blender clip for contacts, props, vehicles and exact camera.
 **H3 with indexed still guides can be the better choice for simpler scenes**;
 choose it when sparse anchors are sufficient and review motion between them.
 See [production.md](references/production.md#choose-h3-guidance-per-shot) for routing.

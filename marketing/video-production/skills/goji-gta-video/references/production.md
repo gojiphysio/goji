@@ -44,6 +44,10 @@ The user selected H3 with video reference as the winner on 25 November 2026,
 while noting that H3 still guides can win on simpler scenes. Apply that preference
 to future Goji GTA episodes; it is a production choice, not a universal leaderboard.
 
+- For **locomotion and free body movement**, drive H3 from a styled look frame and a motion
+  sentence, not a posed Blender body. The model's own walk matched Episode 1's natural walk; a
+  Blender walk cycle came out stiff. Add a path-marker clip (people as grey pillars) when paths
+  or timing must be exact. Retime walks ~1.1–1.2× in the edit, as Episode 1 did.
 - Default to **H3 Ref2VA with continuous video guidance** when the path or timing
   between poses matters: chases, interacting subjects, contacts, occlusions or
   coordinated camera movement. Stage those relationships in Blender first.
