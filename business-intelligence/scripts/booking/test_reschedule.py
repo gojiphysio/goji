@@ -393,8 +393,9 @@ def test_admin_reschedule_email(monkeypatch):
                                     dry_run=True)
     mailer.send_admin_reschedule_email(result, MOVE)
     (msg,) = sent
-    assert msg["Subject"].startswith("Rescheduled via WhatsApp assistant")
+    assert msg["Subject"].startswith("Rescheduled via WhatsApp assistant — Jane Tan,")
     assert msg["Cc"] == "cheryl.long@gojiphysio.com"
     body = msg.get_content()
+    assert "Patient:" in body and "Jane Tan" in body
     assert "2026-07-16 10:00" in body and "2026-07-17 14:00" in body
     assert "GOJI-123456" in body

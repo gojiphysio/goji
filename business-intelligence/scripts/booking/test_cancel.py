@@ -7,7 +7,8 @@ from datetime import datetime
 
 import pytest
 
-from booking import app as app_mod
+from booking import app as app_mod, mailer
+from booking.booking import cancel_appointment
 from booking.test_reschedule import APPT_ID, ORIGINAL, PHONE, TOKEN, NoWritePlato, StubPlato
 from booking.test_booking import NOW
 
@@ -78,6 +79,22 @@ def test_cancel_deletes_the_appointment_and_emails_the_clinic(client):
     assert body["service"] == "Physiotherapy"
     assert client.stub.deleted == [(APPT_ID, ("2026-07-16",))]
     assert len(client.admin) == 1
+    assert client.admin[0][0]["patient_name"] == "Jane Tan"
+
+
+def test_admin_cancel_email_names_the_patient(monkeypatch):
+    """Plato keeps no record of a deleted appointment, so the email must say
+    who it was for: the name sits in the appointment title."""
+    sent = []
+    monkeypatch.setattr(mailer, "SMTP_PASS", "x")
+    monkeypatch.setattr(mailer, "_send", lambda msg, what, ref: sent.append(msg))
+    result = cancel_appointment(StubPlato(), CANCEL, now=NOW, dry_run=True)
+    mailer.send_admin_cancel_email(result, CANCEL)
+    (msg,) = sent
+    assert msg["Subject"].startswith("Cancelled via WhatsApp assistant — Jane Tan,")
+    body = msg.get_content()
+    assert "Patient:" in body and "Jane Tan" in body
+    assert "GOJI-" + APPT_ID[-6:].upper() in body
 
 
 def test_dry_run_writes_and_sends_nothing(client, monkeypatch):
