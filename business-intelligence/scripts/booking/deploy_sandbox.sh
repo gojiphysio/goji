@@ -20,8 +20,9 @@ set -euo pipefail
 PROJECT="${PROJECT:-goji-bi}"
 REGION="${REGION:-asia-southeast1}"
 SERVICE="${SERVICE:-goji-shop-sandbox}"
-# Origins that may call it: the shop branch preview (stable alias) and local dev.
-CORS_ORIGIN="${CORS_ORIGIN:-https://claude-website-shop-feasibil.goji-bgb.pages.dev,http://localhost:4234}"
+# Origins that may call it: shop branch previews (stable aliases; add each new
+# branch's alias here) and local dev.
+CORS_ORIGIN="${CORS_ORIGIN:-https://claude-website-shop-feasibil.goji-bgb.pages.dev,https://feat-shop-copy-ux-refresh.goji-bgb.pages.dev,http://localhost:4234}"
 SA="dashboard-sa@${PROJECT}.iam.gserviceaccount.com"
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 

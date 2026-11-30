@@ -10,6 +10,10 @@
 #   gmail-app-password   (optional)  hello@ Google Workspace app password for the
 #                                    admin notification email; skipped if absent
 #   turnstile-secret                 Cloudflare Turnstile secret (bot check)
+#   stripe-live-key                  Stripe live restricted key for the shop
+#                                    checkout (/api/shop/*)
+#   stripe-webhook-secret            signing secret of the live Stripe webhook
+#                                    to /api/stripe/webhook (we_1UhMQH...)
 #   wa-agent-internal-token          shared secret with goji-wa-agent: guards
 #                                    /internal/book and signs the booking-confirmed
 #                                    callback. mounted only when WA_AGENT_URL is
@@ -39,6 +43,9 @@ WA_AGENT_URL="${WA_AGENT_URL:-}"
 CONFIRMATIONS_MODE="${CONFIRMATIONS_MODE:-off}"
 CONFIRMATIONS_SINCE="${CONFIRMATIONS_SINCE:-}"
 CONFIRMATIONS_TEST_TO="${CONFIRMATIONS_TEST_TO:-}"
+# Shop: "1" = paid orders are logged, not invoiced into Plato (shop.py). Set 0
+# to write invoices. Keep in step with the SHOP_PLATO_DRY_RUN repo variable.
+SHOP_PLATO_DRY_RUN="${SHOP_PLATO_DRY_RUN:-1}"
 SA="dashboard-sa@${PROJECT}.iam.gserviceaccount.com"
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
@@ -51,6 +58,7 @@ gcloud config set project "${PROJECT}" >/dev/null
 # that check dropped the mount and disabled emails. Keep this matching the CI
 # workflow (.github/workflows/deploy-booking.yml).
 SECRETS="PLATO_API_KEY=plato-api-key:latest,GMAIL_APP_PASSWORD=gmail-app-password:latest,TURNSTILE_SECRET=turnstile-secret:latest"
+SECRETS+=",STRIPE_API_KEY=stripe-live-key:latest,STRIPE_WEBHOOK_SECRET=stripe-webhook-secret:latest"
 # The assistant's shared token, only once it's live (WA_AGENT_URL set): a
 # missing secret fails the deploy. Matches the CI workflow.
 if [[ -n "${WA_AGENT_URL}" ]]; then SECRETS+=",INTERNAL_TOKEN=wa-agent-internal-token:latest"; fi
@@ -59,7 +67,7 @@ echo "==> Deploying ${SERVICE}"
 gcloud run deploy "${SERVICE}" \
   --project="${PROJECT}" --region="${REGION}" --source="${HERE}" \
   --service-account="${SA}" \
-  --set-env-vars=GCP_PROJECT=${PROJECT},PLATO_DB=gojihealth,CORS_ORIGIN=${CORS_ORIGIN},SHOP_PLATO_DOCTOR=SHP,WA_AGENT_URL=${WA_AGENT_URL},CONFIRMATIONS_MODE=${CONFIRMATIONS_MODE},CONFIRMATIONS_SINCE=${CONFIRMATIONS_SINCE},CONFIRMATIONS_TEST_TO=${CONFIRMATIONS_TEST_TO} \
+  --set-env-vars=GCP_PROJECT=${PROJECT},PLATO_DB=gojihealth,CORS_ORIGIN=${CORS_ORIGIN},SHOP_PLATO_DOCTOR=SHP,SHOP_PLATO_DRY_RUN=${SHOP_PLATO_DRY_RUN},WA_AGENT_URL=${WA_AGENT_URL},CONFIRMATIONS_MODE=${CONFIRMATIONS_MODE},CONFIRMATIONS_SINCE=${CONFIRMATIONS_SINCE},CONFIRMATIONS_TEST_TO=${CONFIRMATIONS_TEST_TO} \
   --set-secrets="${SECRETS}" \
   --max-instances=1 --min-instances=0 \
   --allow-unauthenticated \
