@@ -33,8 +33,8 @@ until `SHOP_PLATO_DRY_RUN=0`; test-mode orders always bill the Plato patient
 ## Fulfilment and checkout footer
 Physical items are collected in clinic. A cart holding the gift box
 (`DELIVERABLE_KEYS` in `booking/shop.py`) may choose free delivery within
-Singapore instead; there is no delivery fee, and other merchandise in that
-order is still collected. The booking service validates the choice and address and stores
+Singapore instead; there is no delivery fee, and the rest of that order (socks,
+say) goes out with the gift box. The booking service validates the choice and address and stores
 everything on the Checkout Session metadata. Set `SHOP_POLICY_URL` on the
 booking service once the Shop & Purchase Policy page is live: the Stripe footer
 then links to it. Payment Links (single items shared elsewhere) have no
@@ -62,8 +62,7 @@ the python.org build has no CA certificates and fails the TLS handshake.
    or "Delivery") and the invoice notes say how. Pick up: have it ready at the
    clinic within 3-5 working days and WhatsApp the buyer when it is. Delivery:
    send it within 3-5 working days to the "DELIVER TO" recipient and address,
-   with any delivery instructions. A "Delivery + pick up" order delivers the
-   gift box only; the items on its "PICK UP" line are collected in clinic.
+   with any delivery instructions; the whole order goes in the one delivery.
    Include the gift message if there is one.
 
 ## Stripe terms tick box

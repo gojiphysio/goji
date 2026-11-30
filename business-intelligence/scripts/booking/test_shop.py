@@ -306,14 +306,11 @@ def test_order_carries_fulfilment_and_buyer_as_recipient():
     assert len(shop.next_steps(order)) == 1 and "delivered" in shop.next_steps(order)[0]
 
 
-def test_mixed_delivery_order_collects_the_socks():
+def test_socks_ride_along_with_a_delivered_gift_box():
     order = shop.order_from_session(_paid_delivery_session(to_buyer=True, socks_too=True))
-    assert order["fulfilment"]["collect"] == ["1 x Goji Girl Socks (Grip)"]
     lines = shop.fulfilment_lines(order)
-    assert lines[0].startswith("DELIVER GIFT BOX TO Jane Tan")
-    assert "PICK UP at Goji, Lentor Modern: 1 x Goji Girl Socks (Grip)" in lines
-    steps = shop.next_steps(order)[0]
-    assert "gift box will be delivered" in steps and "other items will be ready for collection" in steps
+    assert lines[0].startswith("DELIVER TO Jane Tan") and not any("PICK UP" in x for x in lines)
+    assert shop.next_steps(order) == ["Your order will be delivered within 3–5 working days."]
 
 
 def test_payment_link_order_defaults_to_pickup():

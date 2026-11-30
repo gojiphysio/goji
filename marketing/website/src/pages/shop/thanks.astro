@@ -5,8 +5,7 @@
  * out of the sitemap. The script hands the session id to the booking service
  * (POST /api/shop/confirm), which re-checks it with Stripe and invoices it in
  * Plato. Its reply says what the order held (order_type: physical | service |
- * mixed; fulfilment: pickup | delivery; collect_too when a delivered gift box
- * came with items to collect), which picks the message below. If
+ * mixed, and fulfilment: pickup | delivery), which picks the message below. If
  * the call fails the general line stays: the Stripe webhook is the backstop, and
  * the buyer has already paid.
  */
@@ -50,12 +49,9 @@ const { api } = shopBackend();
       .then((r) => r.json())
       .then((d) => {
         const msg = document.querySelector<HTMLElement>("[data-thanks-msg]");
-        // Only the gift box is delivered; anything else in that order is collected.
-        const goods = d?.fulfilment !== "delivery"
-          ? "Your order will be ready for collection within 3–5 working days. We'll let you know once it's ready."
-          : d?.collect_too
-            ? "Your gift box will be delivered within 3–5 working days. Your other items will be ready for collection within 3–5 working days, and we'll let you know once they're ready."
-            : "Your order will be delivered within 3–5 working days.";
+        const goods = d?.fulfilment === "delivery"
+          ? "Your order will be delivered within 3–5 working days."
+          : "Your order will be ready for collection within 3–5 working days. We'll let you know once it's ready.";
         const services = "We'll be in touch within 3–5 working days to arrange your purchase.";
         const text = {
           physical: goods,
