@@ -91,7 +91,7 @@ so a token change reflows everything (styleguide is the QA surface).
   /shop, the cart, /shop/thanks, `SUBMIT_MESSAGE` in booking/shop.py and
   shop/stripe_catalog.py: 3–5 working days, vouchers six months from purchase,
   packages activated within six months and valid six months from the first
-  session, free delivery only for orders with the gift box (the rest of that
+  session, free delivery only for orders with the postpartum gift (the rest of that
   order rides along), otherwise collection only: `deliverable` in lib/shop.ts
   and `DELIVERABLE_KEYS` in booking/shop.py) and appointments (`POLICY` in booking/confirmations.py,
   the WhatsApp assistant prompt: 24 hours' notice, $50 late-cancel/no-show fee).
@@ -329,11 +329,13 @@ of `npm run build`. Config in `pagefind.yml`; Cloudflare Pages needs no change.
 - **Logistics live in "Good to know", not in the hero or product copy.** Lead
   with the product; payment, collection, delivery and follow-up times sit in
   that one block (and the cart), worded the same as `/policies/#shop`.
-- **The gift box leads with clinical care.** Its "Postpartum Care by Goji"
-  panel (teleconsult, printed guide) sits above the product list; never give
-  the teleconsult or guide a price of their own. **Owner exception
-  (2026-11-30):** its "Developed by women's health physiotherapists" label
-  above the name stays, despite the no-eyebrow rule.
+- **The Goji Mama Postpartum Gift leads with clinical care.** (It was "Gift
+  Box" until 2026-11-30; the `gift-box-postpartum` key and `#postpartum-gift-box`
+  anchor keep the old name so links and Stripe ids hold.) Three tiers: the
+  "Postpartum Care by Goji" panel (teleconsult, printed guide), then the gift
+  box list, then partner perks in small type. Never give the teleconsult or
+  guide a price of their own; "via Google Meet" lives only in the teleconsult
+  instructions.
 - **Pack savings are computed, never typed.** Give a session option `sessions`
   and `packMaths()` (`src/lib/shop.ts`) works out per-session price and saving
   against the same group's single session from the published prices. Keep the

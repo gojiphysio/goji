@@ -245,7 +245,7 @@ def test_pickup_and_gift_box_delivery_never_add_a_fee():
 def test_delivery_only_for_the_gift_box():
     for cart in ([{"key": "socks-girl-grip", "qty": 1}],
                  [{"key": "socks-girl-grip", "qty": 1}, {"key": "pp-1to1-5", "qty": 1}]):
-        with pytest.raises(shop.ShopError, match="only available for the gift box"):
+        with pytest.raises(shop.ShopError, match="only available with the postpartum gift"):
             shop.checkout_params(cart, BOX, "https://x", None, DELIVERY)
 
 

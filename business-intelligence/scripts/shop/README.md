@@ -31,10 +31,10 @@ until `SHOP_PLATO_DRY_RUN=0`; test-mode orders always bill the Plato patient
    so the dashboards (which skip void invoices) don't count it.
 
 ## Fulfilment and checkout footer
-Physical items are collected in clinic. A cart holding the gift box
+Physical items are collected in clinic. A cart holding the postpartum gift
 (`DELIVERABLE_KEYS` in `booking/shop.py`) may choose free delivery within
 Singapore instead; there is no delivery fee, and the rest of that order (socks,
-say) goes out with the gift box. The booking service validates the choice and address and stores
+say) goes out with the gift. The booking service validates the choice and address and stores
 everything on the Checkout Session metadata. Set `SHOP_POLICY_URL` on the
 booking service once the Shop & Purchase Policy page is live: the Stripe footer
 then links to it. Payment Links (single items shared elsewhere) have no
@@ -58,7 +58,7 @@ the python.org build has no CA certificates and fails the TLS handshake.
    payment mode **Stripe** with the payment id as the reference, finalise.
 3. WhatsApp the buyer within 3–5 working days to book (or arrange the voucher),
    as the Shop & Purchase Policy (gojiphysio.com/policies/#shop) promises.
-4. Physical items (socks, gift box): the team email ("New shop order: Pick up"
+4. Physical items (socks, the postpartum gift): the team email ("New shop order: Pick up"
    or "Delivery") and the invoice notes say how. Pick up: have it ready at the
    clinic within 3-5 working days and WhatsApp the buyer when it is. Delivery:
    send it within 3-5 working days to the "DELIVER TO" recipient and address,
