@@ -46,6 +46,17 @@ the python.org build has no CA certificates and fails the TLS handshake.
    patient match says "several matches: check", confirm it's the right patient.
 2. If there is no invoice (Plato was down), enter it by hand: invoice the item,
    payment mode **Stripe** with the payment id as the reference, finalise.
-3. WhatsApp the buyer within one working day to book (or send the voucher code).
-4. Gift boxes: if the invoice notes say "DELIVER TO:", arrange delivery to that
-   address; otherwise it is collected in clinic.
+3. WhatsApp the buyer within 3–5 working days to book, arrange the voucher, or
+   say the order is ready to collect (Shop & Purchase Policy,
+   gojiphysio.com/shop/policies).
+4. Socks and gift boxes: if the invoice notes say "DELIVER TO:" (the buyer paid
+   the S$20 delivery line), deliver within 3–5 working days; otherwise it is
+   collected in clinic. Write any "GIFT MESSAGE:" on a card in the box.
+
+## Stripe terms tick box
+The cart checkout shows Stripe's "I agree to the Shop & Purchase Policy" box
+when the booking service has `SHOP_STRIPE_TOS=1`. Set the Terms of service URL
+(`https://www.gojiphysio.com/shop/policies/`) in the Stripe Dashboard under
+Settings > Business > Public details first: without it Stripe rejects every
+checkout. Payment Links pick up the new submit message on the next
+`stripe_catalog.py --apply`.

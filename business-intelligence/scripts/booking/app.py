@@ -668,7 +668,8 @@ def shop_checkout():
         return jsonify({"ok": False, "code": "origin"}), 403
     data = request.get_json(silent=True) or {}
     try:
-        url = shop.create_checkout(list(data.get("items") or []), origin, data.get("ref"))
+        url = shop.create_checkout(list(data.get("items") or []), origin, data.get("ref"),
+                                   delivery=data.get("delivery") is True)
     except shop.ShopError as e:
         status = 400 if e.code == "bad_request" else 502
         if status == 502:

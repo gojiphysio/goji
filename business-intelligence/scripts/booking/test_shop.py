@@ -194,12 +194,51 @@ def test_cart_uses_stripe_prices_not_browser_amounts():
     assert params["custom_fields[0][key]"] == "attendee" and params["client_reference_id"] == "visitor_1"
 
 
-def test_cart_gift_box_asks_optional_delivery_address():
-    prices = {**PRICES, "gift-box-postpartum": {"price": "price_box", "amount": 19900, "product": "p_box", "name": "Box"}}
-    params = _p(shop.checkout_params([{"key": "gift-box-postpartum", "qty": 1}], prices, "https://x"))
-    assert params["custom_fields[0][key]"] == "delivery" and params["custom_fields[0][optional]"] == "true"
-    socks = _p(shop.checkout_params([{"key": "socks-girl-grip", "qty": 1}], PRICES, "https://x"))
-    assert "custom_fields[0][key]" not in socks
+BOX = {"gift-box-postpartum": {"price": "price_box", "amount": 19900, "product": "p_box", "name": "Box"}}
+
+
+def test_cart_gift_box_asks_optional_gift_message():
+    params = _p(shop.checkout_params([{"key": "gift-box-postpartum", "qty": 1}], {**PRICES, **BOX}, "https://x"))
+    assert params["custom_fields[0][key]"] == "gift_message" and params["custom_fields[0][optional]"] == "true"
+    assert not any(k.startswith("shipping") for k in params)  # collect unless asked
+
+
+def test_delivery_adds_flat_fee_and_sg_address_once_per_order():
+    cart = [{"key": "gift-box-postpartum", "qty": 2}, {"key": "socks-girl-grip", "qty": 3}]
+    params = _p(shop.checkout_params(cart, {**PRICES, **BOX}, "https://x", delivery=True))
+    assert params["shipping_address_collection[allowed_countries][0]"] == "SG"
+    assert params["shipping_options[0][shipping_rate_data][fixed_amount][amount]"] == "2000"
+    assert "shipping_options[1][shipping_rate_data][type]" not in params
+
+
+def test_delivery_ignored_without_physical_goods():
+    params = _p(shop.checkout_params([{"key": "pp-1to1-5", "qty": 1}], PRICES, "https://x", delivery=True))
+    assert not any(k.startswith("shipping") for k in params)
+
+
+def test_terms_tick_box_only_when_enabled(monkeypatch):
+    assert "consent_collection[terms_of_service]" not in _p(
+        shop.checkout_params([{"key": "socks-girl-grip"}], PRICES, "https://x"))
+    monkeypatch.setenv("SHOP_STRIPE_TOS", "1")
+    params = _p(shop.checkout_params([{"key": "socks-girl-grip"}], PRICES, "https://x"))
+    assert params["consent_collection[terms_of_service]"] == "required"
+    assert "/shop/policies/" in params["custom_text[terms_of_service_acceptance][message]"]
+    assert "/shop/policies" in params["custom_text[submit][message]"]
+
+
+def test_stripe_shipping_and_fee_reach_the_invoice():
+    sess = {"id": "cs_live_1", "mode": "payment", "livemode": True, "payment_status": "paid",
+            "amount_total": 21900, "shipping_cost": {"amount_total": 2000},
+            "collected_information": {"shipping_details": {"name": "Mei Tan", "address": {
+                "line1": "1 Lentor Ave", "line2": "#05-01", "postal_code": "789000", "country": "SG"}}},
+            "custom_fields": [{"key": "gift_message", "text": {"value": "Congrats!"}}],
+            "line_items": {"data": [{"description": "Box", "quantity": 1, "amount_total": 19900,
+                                     "price": {"product": {"metadata": {"goji_key": "gift-box-postpartum"}}}}]}}
+    order = shop.order_from_session(sess)
+    assert order["delivery"] == "Mei Tan, 1 Lentor Ave, #05-01, SG 789000"
+    body, others, payment = shop.invoice_payload(order, "pat_1")
+    assert sum(o["selling_price"] * o["qty"] for o in others) == payment["amount"] == 219.0
+    assert "DELIVER TO: Mei Tan" in body["notes"] and "GIFT MESSAGE: Congrats!" in body["notes"]
 
 
 def test_delivery_address_goes_on_invoice_notes():

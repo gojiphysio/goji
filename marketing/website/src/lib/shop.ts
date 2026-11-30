@@ -133,7 +133,7 @@ export const SEASONAL: ShopFeature | undefined = {
     "The perfect gift for a new mum, a mum-to-be or yourself.",
   ],
   price: "$199",
-  detail: "Collect in clinic or home delivery",
+  detail: "Collect free in clinic, or S$20 delivery in Singapore",
   status: "buy",
   photo: {
     src: "/photos/shop/gift-box-postpartum.webp",
@@ -145,12 +145,12 @@ export const SHOP: ShopCollection[] = [
   {
     id: "goji-gang-merch",
     title: "Goji Gang socks",
-    lead: "Crew socks with our two favourite berries on the cuff, with a grip sole for Pilates or non-grip for every day. Collect them at the clinic on your next visit.",
+    lead: "Crew socks with our two favourite berries on the cuff, with a grip sole for Pilates or non-grip for every day. Collect them free at the clinic, or have them delivered in Singapore for a flat S$20 per order.",
     options: [
       {
         key: "socks-girl",
         name: "Goji Girl Socks",
-        detail: "One pair, collect at the clinic",
+        detail: "One pair, collect at the clinic or have it delivered",
         status: "buy",
         blurb:
           "Strut it, Goji Girl! Cream and cherry-red crew socks featuring our very own Pilates-loving Goji Girl.",
@@ -167,7 +167,7 @@ export const SHOP: ShopCollection[] = [
       {
         key: "socks-gang",
         name: "Goji Gang Socks",
-        detail: "One pair, collect at the clinic",
+        detail: "One pair, collect at the clinic or have it delivered",
         status: "buy",
         blurb:
           "Squat it, Goji Gang! Oat and cocoa crew socks featuring our effortlessly cool Goji Gang.",
@@ -225,10 +225,10 @@ export const SHOP: ShopCollection[] = [
     id: "gift-vouchers",
     title: "Gift vouchers",
     lead:
-      "For someone expecting, recovering or getting stronger. A voucher can be used on any Goji service for 12 months. Pick the amount below.",
+      "For someone expecting, recovering or getting stronger. A voucher can be used on eligible Goji services for six months from purchase. Pick the amount below.",
     bloom: "ripen",
     options: [
-      { key: "gift-voucher", name: "Goji gift voucher", detail: "We'll send you the code to pass on", price: "$50 to $500", status: "buy", slug: "web-pay-gift-voucher" },
+      { key: "gift-voucher", name: "Goji gift voucher", detail: "Valid for six months from purchase", price: "$50 to $500", status: "buy", slug: "web-pay-gift-voucher" },
     ],
   },
 ];

@@ -63,9 +63,17 @@ WEBHOOK_TOLERANCE_S = 300
 PRICE_CACHE_S = 300
 MAX_QTY = 10
 VOUCHER_MIN, VOUCHER_MAX = 50, 2000  # SGD, same bounds as the voucher Payment Link
-SUBMIT_MESSAGE = ("By paying you agree to Goji's shop terms (gojiphysio.com/terms). "
-                  "We'll WhatsApp you within one working day to arrange your sessions, "
-                  "voucher or collection.")
+POLICY_URL = "https://www.gojiphysio.com/shop/policies/"
+SUBMIT_MESSAGE = ("By paying you agree to Goji's Shop & Purchase Policy "
+                  "(gojiphysio.com/shop/policies). We'll WhatsApp you within 3–5 working days "
+                  "to arrange your sessions or voucher, or when your order is ready to collect.")
+# Stripe's own "I agree" tick box. Needs the policy URL saved as the Terms of
+# service URL in the Stripe Dashboard (Settings > Business > Public details)
+# first, or Stripe rejects every Checkout Session: so it is off until
+# SHOP_STRIPE_TOS=1 is set on the service.
+TOS_MESSAGE = f"I agree to Goji's [Shop & Purchase Policy]({POLICY_URL})."
+# Flat delivery fee per order within Singapore (Shop & Purchase Policy, section 3).
+DELIVERY_CENTS = 2000
 _price_cache: tuple[float, dict] | None = None
 
 _locks: dict[str, threading.Lock] = {}
@@ -208,9 +216,22 @@ def order_from_session(sess: dict) -> dict:
         "email": (cust.get("email") or "").strip().lower(),
         "phone": local_phone(cust.get("phone")),
         "attendee": fields.get("attendee") or fields.get("recipient") or "",
-        "delivery": (fields.get("delivery") or "").strip(),
+        # Cart checkouts collect the address through Stripe (newer API versions
+        # nest it under collected_information); old Payment Links use a text field.
+        "delivery": _shipping_text(sess) or (fields.get("delivery") or "").strip(),
+        "delivery_fee": ((sess.get("shipping_cost") or {}).get("amount_total") or 0) / 100,
+        "gift_message": (fields.get("gift_message") or "").strip(),
         "items": items,
     }
+
+
+def _shipping_text(sess: dict) -> str:
+    ship = ((sess.get("collected_information") or {}).get("shipping_details")
+            or sess.get("shipping_details") or {})
+    addr = ship.get("address") or {}
+    parts = [ship.get("name"), addr.get("line1"), addr.get("line2"),
+             " ".join(p for p in (addr.get("country"), addr.get("postal_code")) if p)]
+    return ", ".join(p.strip() for p in parts if p and p.strip())
 
 
 def invoice_payload(order: dict, patient_id: str) -> tuple[dict, list[dict], dict]:
@@ -224,12 +245,17 @@ def invoice_payload(order: dict, patient_id: str) -> tuple[dict, list[dict], dic
                "qty": i["qty"], "category": "Others",
                "selling_price": round(i["amount"] / i["qty"], 2)}
               for i in order["items"] if not i["plato_item"]]
+    if order.get("delivery_fee"):  # so the invoice total matches what Stripe charged
+        others.append({"given_id": "SHOP-DELIVERY", "name": "Delivery within Singapore", "qty": 1,
+                       "category": "Others", "selling_price": round(order["delivery_fee"], 2)})
     tag = "" if order["livemode"] else " (Stripe TEST mode)"
     notes = f"Website shop order {order['session_id']}{tag}"
     if order["attendee"]:
         notes += f". Attending/recipient: {order['attendee']}"
     if order.get("delivery"):
         notes += f". DELIVER TO: {order['delivery']}"
+    if order.get("gift_message"):
+        notes += f". GIFT MESSAGE: {order['gift_message']}"
     body = {
         "patient_id": patient_id,
         "date": datetime.now(SGT).strftime("%Y-%m-%d"),
@@ -312,16 +338,22 @@ def _check_doctor(plato, invoice_id: str, want: str) -> None:
                         "plato_doctor")
 
 
-# Items we deliver if the buyer ticks the optional address field (else collected at the clinic).
-DELIVERABLE = {"gift-box-postpartum"}
-DELIVERY_LABEL = "Home delivery address"
+def physical(key: str) -> bool:
+    """Goods that can be collected free at the clinic or delivered for DELIVERY_CENTS."""
+    return key.startswith(("socks-", "gift-box-"))
+
+
+def tos_required() -> bool:
+    return os.environ.get("SHOP_STRIPE_TOS", "").lower() in ("1", "true", "yes")
 
 
 def checkout_params(cart: list[dict], prices: dict[str, dict], origin: str,
-                    client_ref: str | None = None) -> list[tuple[str, str]]:
+                    client_ref: str | None = None, delivery: bool = False) -> list[tuple[str, str]]:
     """Stripe Checkout Session form params for a cart of {key, qty[, amount]}.
     Fixed-price items use their synced Price; a gift voucher carries the amount
-    the buyer chose (SGD, bounded) as inline price_data on the voucher product."""
+    the buyer chose (SGD, bounded) as inline price_data on the voucher product.
+    `delivery` (only honoured when the cart has physical goods) has Stripe
+    collect a Singapore address and adds the flat delivery fee."""
     if not cart or len(cart) > 20:
         raise ShopError("empty or oversized cart", "bad_request")
     params: list[tuple[str, str]] = [
@@ -332,6 +364,9 @@ def checkout_params(cart: list[dict], prices: dict[str, dict], origin: str,
         ("custom_text[submit][message]", SUBMIT_MESSAGE),
         ("payment_intent_data[description]", "Goji website shop"),
     ]
+    if tos_required():
+        params += [("consent_collection[terms_of_service]", "required"),
+                   ("custom_text[terms_of_service_acceptance][message]", TOS_MESSAGE)]
     if client_ref and re.fullmatch(r"[A-Za-z0-9_-]{1,200}", client_ref):
         params.append(("client_reference_id", client_ref))
     kinds = set()
@@ -362,9 +397,21 @@ def checkout_params(cart: list[dict], prices: dict[str, dict], origin: str,
                        (f"{pre}[quantity]", str(qty))]
         kinds.add("voucher" if not p["price"] else ("package" if key.startswith(("pp-", "cpsc-")) else "merch"))
     # Up to 3 custom fields; only ask what the front desk needs for Plato.
+    keys = [str(line.get("key") or "") for line in cart]
+    if delivery and any(physical(k) for k in keys):
+        r = "shipping_options[0][shipping_rate_data]"
+        params += [("shipping_address_collection[allowed_countries][0]", "SG"),
+                   (f"{r}[type]", "fixed_amount"),
+                   (f"{r}[display_name]", "Delivery within Singapore"),
+                   (f"{r}[fixed_amount][amount]", str(DELIVERY_CENTS)),
+                   (f"{r}[fixed_amount][currency]", "sgd"),
+                   (f"{r}[delivery_estimate][minimum][unit]", "business_day"),
+                   (f"{r}[delivery_estimate][minimum][value]", "3"),
+                   (f"{r}[delivery_estimate][maximum][unit]", "business_day"),
+                   (f"{r}[delivery_estimate][maximum][value]", "5")]
     fields = []
-    if any(str(line.get("key") or "") in DELIVERABLE for line in cart):
-        fields.append(("delivery", DELIVERY_LABEL, "true"))
+    if any(k.startswith("gift-box-") for k in keys):
+        fields.append(("gift_message", "Gift message (optional)", "true"))
     if "package" in kinds:
         fields.append(("attendee", "Your name", "false"))
     if "voucher" in kinds:
@@ -378,10 +425,10 @@ def checkout_params(cart: list[dict], prices: dict[str, dict], origin: str,
 
 
 def create_checkout(cart: list[dict], origin: str, client_ref: str | None = None,
-                    stripe: StripeClient | None = None) -> str:
+                    stripe: StripeClient | None = None, delivery: bool = False) -> str:
     """Returns the Stripe Checkout URL for a cart."""
     stripe = stripe or StripeClient()
-    sess = stripe.create_session(checkout_params(cart, stripe.prices(), origin, client_ref))
+    sess = stripe.create_session(checkout_params(cart, stripe.prices(), origin, client_ref, delivery))
     log.info("shop checkout %s: %s", sess.get("id"), [(c.get("key"), c.get("qty")) for c in cart])
     return sess["url"]
 

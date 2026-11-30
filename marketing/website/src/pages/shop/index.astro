@@ -70,8 +70,9 @@ const schema = {
         <p class="shop-hero__lead">
           A postpartum gift box, Pilates sessions and packs, gift vouchers and a
           little Goji merch. Pay
-          online by card or PayNow, and we'll WhatsApp you within one working day
-          to arrange your first session.
+          online by card or PayNow, and we'll WhatsApp you within 3–5 working days
+          to arrange your sessions, voucher or collection. See our
+          <a href="/shop/policies/">Shop &amp; Purchase Policy</a>.
         </p>
         <nav class="shop-jump" aria-label="Shop collections">
           {SEASONAL && <a href={`#${SEASONAL.id}`}>{SEASONAL.title}</a>}
@@ -291,8 +292,16 @@ const schema = {
     <ul class="cart__lines" data-cart-lines></ul>
     <p class="cart__empty" data-cart-empty>Your cart is empty.</p>
     <div class="cart__foot">
-      <p class="cart__total"><span>Total</span> <strong data-cart-total></strong></p>
-      <p class="cart__note">Pay by card or PayNow. Socks are collected at the clinic. Gift boxes can be collected or delivered: add your address at checkout.</p>
+      <fieldset class="cart__fulfil" data-cart-fulfil hidden>
+        <legend>Collection or delivery</legend>
+        <label><input type="radio" name="fulfil" value="collect" checked /> Collect free at Goji, Lentor Modern</label>
+        <label><input type="radio" name="fulfil" value="deliver" /> Delivery within Singapore, S$20 per order</label>
+        <p class="cart__hint">Ready or delivered within 3–5 working days. We'll WhatsApp you when it's ready, so please wait for that before visiting.</p>
+      </fieldset>
+      <p class="cart__total cart__total--sub" data-cart-delivery hidden><span>Delivery</span> <strong>$20</strong></p>
+      <p class="cart__total"><span>Total</span> <strong data-cart-grand></strong></p>
+      <p class="cart__note">Pay by card or PayNow. Packages and vouchers: we'll WhatsApp you within 3–5 working days to arrange them.</p>
+      <p class="cart__note">By checking out you agree to our <a href="/shop/policies/" target="_blank" rel="noopener">Shop &amp; Purchase Policy</a>.</p>
       <p class="cart__error" data-cart-error hidden>
         Checkout didn't open. Please try again, or message us on WhatsApp and we'll sort it out.
       </p>
@@ -308,6 +317,7 @@ const schema = {
         you pick a gift.
       </p>
       <Button slug="web-wa" variant="whatsapp">Message us on WhatsApp</Button>
+      <p class="shop-help__policy">Before you buy, please read our <a href="/shop/policies/">Shop &amp; Purchase Policy</a> on payments, pick up, delivery, returns, vouchers and packages.</p>
     </div>
   </Section>
 </BaseLayout>
@@ -329,6 +339,14 @@ const schema = {
     render();
   };
   const same = (a: Line, key: string, amount?: number) => a.key === key && a.amount === amount;
+  // Physical goods can be collected free or delivered in Singapore for a flat
+  // fee per order (Shop & Purchase Policy; shop.py DELIVERY_CENTS must match).
+  const DELIVERY_CENTS = 2000;
+  const physical = (key: string) => key.startsWith("socks-") || key.startsWith("gift-box-");
+  const fulfil = dlg.querySelector<HTMLFieldSetElement>("[data-cart-fulfil]")!;
+  const delivering = () =>
+    !fulfil.hidden && fulfil.querySelector<HTMLInputElement>("input[value=deliver]")!.checked;
+  fulfil.addEventListener("change", () => render());
 
   function render() {
     const count = cart.reduce((n, l) => n + l.qty, 0);
@@ -336,6 +354,10 @@ const schema = {
     bar.hidden = count === 0;
     document.querySelectorAll("[data-cart-count]").forEach((el) => (el.textContent = `${count} item${count === 1 ? "" : "s"}`));
     document.querySelectorAll("[data-cart-total]").forEach((el) => (el.textContent = money(total)));
+    fulfil.hidden = !cart.some((l) => physical(l.key));
+    const fee = delivering() ? DELIVERY_CENTS : 0;
+    dlg.querySelector<HTMLElement>("[data-cart-delivery]")!.hidden = !fee;
+    dlg.querySelector<HTMLElement>("[data-cart-grand]")!.textContent = money(total + fee);
     dlg.querySelector<HTMLElement>("[data-cart-empty]")!.hidden = count > 0;
     dlg.querySelector<HTMLElement>(".cart__foot")!.hidden = count === 0;
     const ul = dlg.querySelector("[data-cart-lines]")!;
@@ -408,7 +430,7 @@ const schema = {
       const r = await fetch(`${dlg.dataset.api}/api/shop/checkout`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ items: cart.map(({ key, qty, amount }) => ({ key, qty, amount })), ref }),
+        body: JSON.stringify({ items: cart.map(({ key, qty, amount }) => ({ key, qty, amount })), delivery: delivering(), ref }),
       });
       const d = await r.json();
       if (!r.ok || !d.url) throw new Error(d.code || "checkout");
@@ -710,9 +732,18 @@ const schema = {
     font-size: var(--fs-small); color: var(--text-muted); text-decoration: underline; cursor: pointer;
   }
   .cart__empty { color: var(--text-muted); margin: var(--space-4) 0; }
-  .cart__empty[hidden], .cart__foot[hidden], .cart__error[hidden] { display: none; }
+  .cart__empty[hidden], .cart__foot[hidden], .cart__error[hidden], .cart__total[hidden] { display: none; }
   .cart__total { display: flex; justify-content: space-between; font-size: var(--fs-lead); margin: var(--space-4) 0 var(--space-1); }
   .cart__note { font-size: var(--fs-small); color: var(--text-muted); margin: 0 0 var(--space-4); }
+  .cart__note a, .shop-help__policy a, .shop-hero__lead a { color: var(--color-primary); text-decoration: underline; text-underline-offset: 0.2em; }
+  .cart__total--sub { font-size: var(--fs-body); margin-top: var(--space-3); color: var(--text-muted); }
+  .cart__fulfil { border: 1px solid var(--color-border); border-radius: var(--radius-sm); padding: var(--space-3) var(--space-4); margin: var(--space-4) 0 0; display: flex; flex-direction: column; gap: var(--space-2); }
+  .cart__fulfil[hidden] { display: none; }
+  .cart__fulfil legend { font-weight: 600; padding-inline: var(--space-1); }
+  .cart__fulfil label { display: flex; gap: var(--space-2); align-items: baseline; cursor: pointer; }
+  .cart__fulfil input { width: auto; min-height: 0; flex: none; margin: 0; padding: 0; box-shadow: none; accent-color: var(--color-primary); }
+  .cart__hint { font-size: var(--fs-small); color: var(--text-muted); margin: 0; }
+  .shop-help__policy { font-size: var(--fs-small); color: var(--text-muted); margin-top: var(--space-5); }
   .cart__error { font-size: var(--fs-small); color: var(--color-primary); margin: 0 0 var(--space-3); }
   .cart :global(.cart__checkout) { width: 100%; }
   .cart :global(.cart__checkout:disabled) { opacity: 0.6; cursor: progress; }

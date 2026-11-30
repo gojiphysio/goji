@@ -25,11 +25,14 @@ const { api } = shopBackend();
   <Section tone="linen" narrow>
     <h1>Thank you!</h1>
     <p class="thanks">
-      Payment confirmed. We'll WhatsApp you within one working day to
-      book your first session, send your voucher code or arrange collection.
+      Payment confirmed. We'll WhatsApp you within 3–5 working days to
+      arrange your sessions or gift voucher, or to let you know your order is
+      ready to collect. Deliveries arrive within 3–5 working days, excluding
+      weekends and public holidays.
     </p>
     <p class="thanks">If you'd like to get started sooner, message us now.</p>
     <Button slug={CTA.whatsapp.slug} variant="whatsapp">{CTA.whatsapp.label}</Button>
+    <p class="thanks thanks--policy">Need to change something? See our <a href="/shop/policies/">Shop &amp; Purchase Policy</a>.</p>
     <p class="thanks thanks--ref" data-order-ref data-api={api} hidden></p>
   </Section>
 </BaseLayout>
@@ -60,5 +63,6 @@ const { api } = shopBackend();
 
 <style>
   .thanks { color: var(--text-muted); margin-block: var(--space-4); line-height: var(--lh-body); }
-  .thanks--ref { font-size: var(--fs-small); }
+  .thanks--ref, .thanks--policy { font-size: var(--fs-small); }
+  .thanks--policy a { color: var(--color-primary); text-decoration: underline; }
 </style>

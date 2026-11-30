@@ -36,7 +36,7 @@ Covers: pelvic floor dysfunction, diastasis recti, incontinence, pre/post-natal 
 - No before/after photos in advertising (allowed only inside a private consultation).
 - No unsubstantiated or embellished clinical claims - every claim defensible with evidence.
 - Treat testimonials as **off-limits by default** (best practice; HCSA compliance is the standard we hold ourselves to on testimonials regardless of legal obligation).
-- **Packages and courses are allowed** (owner decision, 30 Oct 2026; HCSA does not bind us and the old default was stricter than the law). They repackage existing services, so they can be sold on the site, including physio-containing courses such as pre/postnatal. Keep the AHPC floor: an exact package price stated plainly, no outcome claim attached to the package, no urgency or pressure framing ("today only", countdowns), and unused sessions refundable (`/terms`).
+- **Packages and courses are allowed** (owner decision, 30 Oct 2026; HCSA does not bind us and the old default was stricter than the law). They repackage existing services, so they can be sold on the site, including physio-containing courses such as pre/postnatal. Keep the AHPC floor: an exact package price stated plainly, no outcome claim attached to the package, no urgency or pressure framing ("today only", countdowns), and unused sessions refundable. The Shop & Purchase Policy (`/shop/policies/`, Goji's copy from 30 Nov 2026) replaced `/terms` and does not yet say unused sessions are refundable: confirm the wording with Goji and add it there.
 
 **Clear YES:**
 - Factual descriptions of what we assess and how a session works.

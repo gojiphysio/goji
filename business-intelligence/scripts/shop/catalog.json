@@ -101,7 +101,7 @@
       "key": "gift-voucher",
       "plato_item": "Voucher",
       "name": "Goji gift voucher",
-      "description": "A Goji gift voucher, valid for 12 months on any Goji service.",
+      "description": "A Goji gift voucher, valid for six months from purchase on eligible Goji services.",
       "kind": "voucher",
       "custom_amount": {
         "preset": 10000,
