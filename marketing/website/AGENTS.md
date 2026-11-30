@@ -91,8 +91,9 @@ so a token change reflows everything (styleguide is the QA surface).
   /shop, the cart, /shop/thanks, `SUBMIT_MESSAGE` in booking/shop.py and
   shop/stripe_catalog.py: 3–5 working days, vouchers six months from purchase,
   packages activated within six months and valid six months from the first
-  session, free delivery for the gift box only, everything else collection
-  only: `deliverable` in lib/shop.ts and `DELIVERABLE_KEYS` in booking/shop.py) and appointments (`POLICY` in booking/confirmations.py,
+  session, free delivery only for orders with the gift box (the rest of that
+  order rides along), otherwise collection only: `deliverable` in lib/shop.ts
+  and `DELIVERABLE_KEYS` in booking/shop.py) and appointments (`POLICY` in booking/confirmations.py,
   the WhatsApp assistant prompt: 24 hours' notice, $50 late-cancel/no-show fee).
   Link the shop and cart to `#shop`, booking pages and emails to
   `#appointments`, and forms that collect personal data to `#privacy`. Don't add

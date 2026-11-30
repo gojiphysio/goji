@@ -168,8 +168,6 @@ def send_admin_shop_email(order: dict, fulfilment_lines: list[str]) -> bool:
     try:
         f = order.get("fulfilment") or {}
         how = {"pickup": "Pick up", "delivery": "Delivery"}.get(f.get("method"), "No physical items")
-        if f.get("collect"):
-            how = "Delivery + pick up"
         test = "" if order.get("livemode") else "[TEST] "
         msg = EmailMessage()
         msg["Subject"] = f"{test}New shop order: {how}, ${order['total']:.2f}"
@@ -230,8 +228,6 @@ def send_customer_shop_email(order: dict, ref: str, next_steps: list[str]) -> bo
             addr = ", ".join(x for x in (f.get("street"), f.get("unit") and f"#{f['unit'].lstrip('#')}",
                                          f.get("postal") and f"Singapore {f['postal']}") if x)
             details += [("Deliver to", f.get("recipient_name") or ""), ("Address", addr)]
-            if f.get("collect"):
-                details.append(("Collect at Goji", ", ".join(f["collect"])))
         if order.get("gift_message"):
             details.append(("Gift message", order["gift_message"]))
         wa_intro = "Questions about your order? Reply to this email or message us on WhatsApp:"

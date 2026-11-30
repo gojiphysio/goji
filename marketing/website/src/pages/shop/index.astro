@@ -223,7 +223,7 @@ const schema = {
                 <div>
                   <p class="shop-opt__price">{v.price ?? "Coming soon"}</p>
                   {o.detail && <p class="shop-opt__detail">{o.detail}</p>}
-                  {socks.physical && <p class="shop-opt__detail">Available for in-clinic collection only</p>}
+                  {socks.physical && <p class="shop-opt__detail">In-clinic collection, or delivered with a gift box</p>}
                 </div>
                 {v.status === "buy" && (
                   <Button as="button" data-add={v.key} data-name={o.variants ? `${o.name}, ${v.label}` : o.name}
@@ -352,7 +352,7 @@ const schema = {
           <Icon name="tabler:truck-delivery" class="shop-info__icon" aria-hidden="true" />
           <div>
             <h3>Complimentary delivery</h3>
-            <p>Within Singapore for The Goji Mama Postpartum Gift Box, within 3–5 working days. All other products are for in-clinic collection only.</p>
+            <p>Within Singapore for orders with The Goji Mama Postpartum Gift Box, within 3–5 working days. Anything else in that order comes with it; other orders are for in-clinic collection.</p>
           </div>
         </li>
         <li>
@@ -404,12 +404,9 @@ const schema = {
     <p class="cart__empty" data-cart-empty>Your cart is empty.</p>
     <form class="fulfil" data-fulfil hidden novalidate>
       <fieldset class="fulfil__pick" data-fulfil-pick>
-        <legend class="fulfil__legend">How would you like to receive your gift box?</legend>
+        <legend class="fulfil__legend">How would you like to receive your products?</legend>
         <p class="fulfil__hint fulfil__hint--mixed" data-mixed-hint hidden>
           This applies to your products only. We'll be in touch about your sessions or vouchers within 3–5 working days.
-        </p>
-        <p class="fulfil__hint" data-collect-hint hidden>
-          Complimentary delivery applies to the gift box only. Your other products are for in-clinic collection.
         </p>
         <label class="fulfil__opt">
           <input class="visually-hidden" type="radio" name="method" value="pickup" required />
@@ -422,7 +419,7 @@ const schema = {
           <input class="visually-hidden" type="radio" name="method" value="delivery" required />
           <span class="fulfil__card">
             <span class="fulfil__head"><span>Complimentary delivery within Singapore</span><span class="fulfil__price">Free</span></span>
-            <span class="fulfil__desc">Your gift box, delivered within 3–5 working days.</span>
+            <span class="fulfil__desc">Your whole order, delivered within 3–5 working days.</span>
           </span>
         </label>
         <p class="fulfil__error" data-pick-error role="alert" hidden>Choose collection or delivery.</p>
@@ -482,12 +479,12 @@ const schema = {
   const same = (a: Line, key: string, amount?: number) => a.key === key && a.amount === amount;
 
   // --- Fulfilment: physical items are collected in clinic; a cart with the gift
-  // box may choose free delivery instead (the server checks the same rule).
+  // box may choose free delivery for the whole order (the server checks the same rule).
   const PHYSICAL: string[] = JSON.parse(dlg.dataset.physical || "[]");
   const GIFT: string[] = JSON.parse(dlg.dataset.gift || "[]");
   const DELIVERABLE: string[] = JSON.parse(dlg.dataset.deliverable || "[]");
-  // Delivery is offered only with a deliverable item (the gift box); otherwise
-  // physical items are collection only and the cart asks nothing.
+  // Delivery is offered only with a deliverable item (the gift box), and then
+  // covers the whole order; otherwise physical items are collection only.
   const canDeliver = () => cart.some((l) => DELIVERABLE.includes(l.key));
   const form = dlg.querySelector<HTMLFormElement>("[data-fulfil]")!;
   const delivery = form.querySelector<HTMLFieldSetElement>("[data-delivery]")!;
@@ -505,8 +502,6 @@ const schema = {
     if (phys && !canDeliver()) pickup.checked = true;   // collection only: no choice to make
     form.querySelector<HTMLElement>("[data-fulfil-pick]")!.hidden = !canDeliver();
     form.querySelector<HTMLElement>("[data-collect-only]")!.hidden = !phys || canDeliver();
-    form.querySelector<HTMLElement>("[data-collect-hint]")!.hidden =
-      !canDeliver() || !cart.some((l) => PHYSICAL.includes(l.key) && !DELIVERABLE.includes(l.key));
     show(delivery, delivering());
     show(recipient, delivering() && !isRecipient.checked);
     form.querySelector<HTMLElement>("[data-recipient-hint]")!.hidden = !isRecipient.checked;

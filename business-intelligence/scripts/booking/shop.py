@@ -22,8 +22,8 @@ Plato mapping (POST /invoice, items_others if any, /invoice/payment, /finalize):
 
 Fulfilment (cart checkouts): an order with physical items (socks, gift box)
 must pick Pick Up or Delivery on the site before Stripe. Delivery is free and
-only offered when the cart holds a DELIVERABLE_KEYS item (the gift box); any
-other physical item in that order is collected in clinic. The choice,
+only offered when the cart holds a DELIVERABLE_KEYS item (the gift box); the
+rest of that order (socks, say) goes out with it. The choice,
 recipient, address, instructions and any gift message ride on the Checkout
 Session's metadata (validated in fulfilment_meta), so they come back with the
 paid session and go on the Plato invoice notes and the team email. The team
@@ -78,7 +78,7 @@ VOUCHER_MIN, VOUCHER_MAX = 50, 2000  # SGD, same bounds as the voucher Payment L
 # Physical items get a fulfilment step; everything else (sessions, vouchers) is a service.
 PHYSICAL_PREFIXES = ("socks-", "gift-box-")
 GIFT_KEYS = {"gift-box-postpartum"}          # these carts may add a gift message
-DELIVERABLE_KEYS = {"gift-box-postpartum"}   # only these may be delivered (free)
+DELIVERABLE_KEYS = {"gift-box-postpartum"}   # delivery (free) needs one in the cart
 DELIVERY_KEY = "delivery"                    # fee line on orders before Dec 2026
 # Footer under Stripe's Pay button, by what the order holds.
 SUBMIT_MESSAGES = {
@@ -246,9 +246,6 @@ def order_from_session(sess: dict) -> dict:
         if method == "delivery":
             to_buyer = meta.get("recipient_is_buyer") == "1"
             fulfilment.update({
-                # Physical items that can't be delivered: collected in clinic.
-                "collect": [f"{i['qty']} x {i['name']}" for i in items
-                            if is_physical(i["key"] or "") and i["key"] not in DELIVERABLE_KEYS],
                 "recipient_is_buyer": to_buyer,
                 "recipient_name": name if to_buyer else meta.get("recipient_name", ""),
                 "recipient_phone": phone if to_buyer else meta.get("recipient_phone", ""),
@@ -287,13 +284,9 @@ def fulfilment_lines(order: dict) -> list[str]:
         addr = ", ".join(x for x in (f.get("street"), f.get("unit") and f"#{f['unit'].lstrip('#')}",
                                      f.get("postal") and f"Singapore {f['postal']}") if x)
         who = "the buyer" if f.get("recipient_is_buyer") else "recipient"
-        what = "GIFT BOX" if f.get("collect") else ""
-        out.append(f"DELIVER {what + ' ' if what else ''}TO {f.get('recipient_name')} ({who}, "
-                   f"{f.get('recipient_phone')}): {addr}")
+        out.append(f"DELIVER TO {f.get('recipient_name')} ({who}, {f.get('recipient_phone')}): {addr}")
         if f.get("instructions"):
             out.append(f"Delivery instructions: {f['instructions']}")
-        if f.get("collect"):
-            out.append(f"PICK UP at Goji, Lentor Modern: {', '.join(f['collect'])}")
     if order.get("gift_message"):
         out.append(f"Gift message: {order['gift_message']}")
     return out
@@ -566,16 +559,10 @@ def next_steps(order: dict) -> list[str]:
     """What happens next, for the buyer's confirmation email (mirrors the
     thanks page, shop/thanks.astro)."""
     f = order.get("fulfilment") or {}
-    collect = ("will be ready for collection at Goji, Lentor Modern within "
-               "3–5 working days. We'll let you know when it's ready.")
-    if f.get("method") != "delivery":
-        goods = f"Your order {collect}"
-    elif f.get("collect"):
-        goods = ("Your gift box will be delivered within 3–5 working days. Your other "
-                 "items will be ready for collection at Goji, Lentor Modern within "
-                 "3–5 working days. We'll let you know when they're ready.")
-    else:
-        goods = "Your order will be delivered within 3–5 working days."
+    goods = ("Your order will be delivered within 3–5 working days."
+             if f.get("method") == "delivery" else
+             "Your order will be ready for collection at Goji, Lentor Modern within "
+             "3–5 working days. We'll let you know when it's ready.")
     services = "We'll be in touch within 3–5 working days to arrange your purchase."
     otype = order.get("order_type")
     if otype == "physical":
@@ -617,8 +604,7 @@ def fulfil(session_id: str, plato, stripe: StripeClient | None = None) -> dict:
         order = order_from_session(stripe.session(session_id))
         base = {"session_id": session_id, "livemode": order["livemode"], "total": order["total"],
                 "items": [i["name"] for i in order["items"]], "order_type": order["order_type"],
-                "fulfilment": (order["fulfilment"] or {}).get("method"),
-                "collect_too": bool((order["fulfilment"] or {}).get("collect"))}
+                "fulfilment": (order["fulfilment"] or {}).get("method")}
         if not order["paid"]:
             return {**base, "status": "unpaid"}
         _notify_once(order, stripe)
