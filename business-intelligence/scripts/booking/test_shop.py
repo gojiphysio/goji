@@ -373,3 +373,51 @@ def test_policy_link_in_footer_or_terms_tick_box(monkeypatch):
     assert params["consent_collection[terms_of_service]"] == "required"
     assert "/policies/#shop" in params["custom_text[terms_of_service_acceptance][message]"]
     assert "By paying" not in params["custom_text[submit][message]"]
+
+
+def test_buyer_gets_confirmation_once(monkeypatch):
+    sent = []
+    monkeypatch.setattr(shop.mailer, "send_admin_shop_email", lambda o, lines: True)
+    monkeypatch.setattr(shop.mailer, "send_customer_shop_email",
+                        lambda o, ref, steps: sent.append((ref, steps)) or True)
+    stripe = NotifyStripe(_paid_delivery_session())
+    shop.fulfil("cs_test_abc123", None, stripe)
+    shop.fulfil("cs_test_abc123", None, stripe)
+    assert len(sent) == 1
+    ref, steps = sent[0]
+    assert ref == shop.order_ref("cs_test_abc123") and "delivered" in steps[0]
+    assert stripe.sess["payment_intent"]["metadata"]["goji_customer_notified"] == "1"
+
+
+def test_buyer_email_retried_independently_of_team(monkeypatch):
+    team, buyer = [], []
+    monkeypatch.setattr(shop.mailer, "send_admin_shop_email", lambda o, lines: team.append(1) or True)
+    monkeypatch.setattr(shop.mailer, "send_customer_shop_email",
+                        lambda o, ref, steps: buyer.append(1) or len(buyer) > 1)
+    stripe = NotifyStripe(_paid_delivery_session())
+    shop.fulfil("cs_test_abc123", None, stripe)
+    shop.fulfil("cs_test_abc123", None, stripe)
+    shop.fulfil("cs_test_abc123", None, stripe)
+    assert len(team) == 1 and len(buyer) == 2
+
+
+def test_next_steps_promise_no_whatsapp():
+    pickup = {"order_type": "physical", "fulfilment": {"method": "pickup"}}
+    mixed = {"order_type": "mixed", "fulfilment": {"method": "delivery"}}
+    service = {"order_type": "service", "fulfilment": None}
+    for o in (pickup, mixed, service):
+        assert not any("WhatsApp" in s for s in shop.next_steps(o))
+    assert "collection" in shop.next_steps(pickup)[0]
+    assert len(shop.next_steps(mixed)) == 2
+
+
+def test_customer_shop_email_renders(monkeypatch):
+    sent = []
+    monkeypatch.setattr(shop.mailer, "SMTP_PASS", "x")
+    monkeypatch.setattr(shop.mailer, "_send", lambda msg, what, ref: sent.append(msg))
+    order = shop.order_from_session(_paid_delivery_session())
+    assert shop.mailer.send_customer_shop_email(order, "ABC12345", shop.next_steps(order))
+    msg = sent[0]
+    body = msg.get_body(("plain",)).get_content()
+    assert msg["To"] == order["email"] and "ABC12345" in msg["Subject"]
+    assert "Deliver to" in body and "Mei Lim" in body and "Total paid" in body
