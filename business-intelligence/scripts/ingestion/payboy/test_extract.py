@@ -69,7 +69,8 @@ def test_empty_export_commits_manifest_so_cancelled_leave_disappears():
     rows = main.snapshot_rows([], [], START, END, '2026-12-01T00:00:00Z', 'test-run')
     assert len(rows) == 1
     assert rows[0]['record_type'] == 'manifest'
-    assert json.loads(rows[0]['payload'])['leave_count'] == 0
+    assert isinstance(rows[0]['payload'], dict)
+    assert rows[0]['payload']['leave_count'] == 0
 
 
 def test_personal_columns_are_not_retained():
@@ -131,3 +132,13 @@ def test_half_day_can_charge_zero_on_payroll_non_workday():
     rows = extract([["Synthetic Clinician", "Approved", "24-OCT-2026(Half Day, AM)", "-", 0, .5]])
     assert rows[0]["amount_days"] == 0
     assert rows[0]["day_part"] == "am"
+
+
+def test_native_json_payloads_remain_objects_for_bigquery_load():
+    leaves = extract([["Synthetic Clinician", "Approved", "3-SEP-2026", "-", 1, 1]])
+    rows = main.snapshot_rows(leaves, [], START, END, "2026-12-01T00:00:00Z", "test")
+    # load_table_from_json serialises each entire row; a string here becomes a
+    # JSON string value in BQ, making JSON_VALUE(payload, '$.field') return NULL.
+    wire_rows = [json.loads(json.dumps(row)) for row in rows]
+    assert wire_rows[0]["payload"]["clinician_id"] == "PCL"
+    assert wire_rows[-1]["payload"]["leave_count"] == 1
