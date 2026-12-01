@@ -5,6 +5,8 @@
  * as the photo scrolls in; leave it off for above-the-fold (LCP) images.
  * `zoom` (>1) crops tighter, anchored at `position`: "50% 100%" keeps the
  * bottom edge fixed and trims the top, "50% 0%" keeps the top and trims the bottom.
+ * Uses the CSS `scale` property, not `transform`: the `paint` veil animates and
+ * then clears the img's inline `transform`, which would wipe a transform zoom.
  */
 interface Props {
   src: string;
@@ -23,7 +25,7 @@ const { src, alt, flip = false, paint = false, priority = false, position = "50%
   <img
     src={src}
     alt={alt}
-    style={`object-position:${position}` + (zoom !== 1 ? `;transform:scale(${zoom});transform-origin:${position}` : "")}
+    style={`object-position:${position}` + (zoom !== 1 ? `;scale:${zoom};transform-origin:${position}` : "")}
     loading={priority ? "eager" : "lazy"}
     decoding="async"
     {...priority ? { fetchpriority: "high" } : {}}
