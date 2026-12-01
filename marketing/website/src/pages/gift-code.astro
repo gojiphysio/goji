@@ -1,0 +1,136 @@
+---
+/**
+ * /gift-code — the code form for the password-gated /mama/ page.
+ *
+ * Not linked anywhere. functions/mama/_middleware.js serves this page's HTML in
+ * place of /mama/ until the visitor has entered the code printed on the Goji
+ * Mama gift card, so the browser's address bar still shows /mama/ and the form
+ * posts back to it. A wrong code redirects to /mama/?wrong=1, which shows the
+ * error line below. noindex, out of search and the sitemap.
+ */
+import BaseLayout from "../layouts/BaseLayout.astro";
+import LogoLockup from "../components/LogoLockup.astro";
+import Button from "../components/Button.astro";
+import Bloom from "../components/watercolor/Bloom.astro";
+import { cta } from "../lib/links.ts";
+---
+
+<BaseLayout
+  title="The Goji Mama Postpartum Recovery Gift | Goji Physiotherapy"
+  description="Enter the code on your Goji Mama gift card to see your teleconsult booking and privileges."
+  bare
+  noindex
+  searchable={false}
+>
+  <div class="gate">
+    <a href="/" class="gate__logo" aria-label="Goji home">
+      <LogoLockup variant="main" height={34} />
+    </a>
+    <div class="gate__bloomwrap">
+      <Bloom preset="ripen" seed={5} speed={2.4} class="gate__bloom" />
+    </div>
+    <h1>The Goji Mama Postpartum Recovery Gift</h1>
+    <p class="gate__lead">
+      Enter the code on your gift card to book your teleconsult and see your
+      privileges.
+    </p>
+
+    <form class="gate__form" method="post" action="/mama/">
+      <label for="gift-code">Gift card code</label>
+      <input
+        id="gift-code"
+        name="code"
+        type="text"
+        autocomplete="off"
+        autocapitalize="characters"
+        spellcheck="false"
+        required
+        aria-describedby="gift-code-error"
+      />
+      <p class="gate__error" id="gift-code-error" hidden>
+        That code doesn't match. Check the card and try again.
+      </p>
+      <Button as="button" type="submit" variant="primary" size="lg" berry>Open my gift</Button>
+    </form>
+
+    <p class="gate__help">
+      Can't find your code? <a href={cta("web-wa")}>Message us on WhatsApp</a>.
+    </p>
+  </div>
+</BaseLayout>
+
+<script>
+  if (new URLSearchParams(location.search).has("wrong")) {
+    document.getElementById("gift-code-error")?.removeAttribute("hidden");
+    document.getElementById("gift-code")?.setAttribute("aria-invalid", "true");
+  }
+</script>
+
+<style>
+  .gate {
+    min-height: 100dvh;
+    max-width: 26rem;
+    margin: 0 auto;
+    padding: var(--space-6) var(--space-4) var(--space-7);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+  }
+  .gate [hidden] {
+    display: none !important;
+  }
+  .gate__logo {
+    display: inline-flex;
+  }
+  .gate__bloomwrap {
+    width: 9rem;
+    aspect-ratio: 1;
+    margin: var(--space-3) 0 var(--space-2);
+  }
+  .gate__bloomwrap :global(.gate__bloom) {
+    width: 100%;
+    height: 100%;
+  }
+  .gate h1 {
+    font-family: var(--font-display);
+    font-size: var(--fs-h1);
+    line-height: var(--lh-tight);
+    letter-spacing: var(--tracking-display);
+    margin: var(--space-2) 0 var(--space-3);
+  }
+  .gate__lead {
+    color: var(--text-muted);
+    margin: 0 0 var(--space-5);
+  }
+  .gate__form {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    text-align: left;
+  }
+  .gate__form label {
+    font-weight: var(--weight-semibold);
+    font-size: var(--fs-small);
+  }
+  .gate__form input {
+    font-size: 1.15rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+  .gate__form :global(.btn) {
+    width: 100%;
+    justify-content: center;
+  }
+  .gate__error {
+    margin: 0;
+    color: var(--text-accent);
+    font-size: var(--fs-small);
+  }
+  .gate__help {
+    margin: var(--space-5) 0 0;
+    font-size: var(--fs-small);
+    color: var(--text-muted);
+  }
+</style>

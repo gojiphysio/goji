@@ -54,6 +54,10 @@ env:
   # Our own /book form — the only booking CTA now (retired '*-plato' slugs alias
   # to it). Defaults to the live page; the code default matches this.
   SITE_BOOKING_URL: ${{ vars.SITE_BOOKING_URL || 'https://www.gojiphysio.com/book' }}
+  # Goji Mama gift: the gift-only Plato teleconsult booking URL behind
+  # go.gojiphysio.com/web-mama-plato. A SECRET, not a variable: this repo and
+  # its Actions logs are public, and secrets are masked in logs.
+  MAMA_PLATO_URL: ${{ secrets.MAMA_PLATO_URL }}
   # GA4 BigQuery export dataset (analytics_<propertyId>) for the Website-sessions
   # card. Empty until the repo variable GA4_DATASET is set → the card stays inert.
   GA4_DATASET: ${{ vars.GA4_DATASET }}
@@ -424,7 +428,7 @@ jobs:
           gcloud run deploy "${LINKS_SERVICE}" \
             --source . --region "${REGION}" --project "${PROJECT}" \
             --service-account "${DASHBOARD_SA}" \
-            --set-env-vars=GCP_PROJECT=${PROJECT},CACHE_TTL_SECONDS=300,APP_MODE=links,WHATSAPP_NUMBER=${WHATSAPP_NUMBER},WHATSAPP_FALLBACK_URL=${WHATSAPP_FALLBACK_URL},SITE_BOOKING_URL=${SITE_BOOKING_URL} \
+            --set-env-vars=GCP_PROJECT=${PROJECT},CACHE_TTL_SECONDS=300,APP_MODE=links,WHATSAPP_NUMBER=${WHATSAPP_NUMBER},WHATSAPP_FALLBACK_URL=${WHATSAPP_FALLBACK_URL},SITE_BOOKING_URL=${SITE_BOOKING_URL},MAMA_PLATO_URL=${MAMA_PLATO_URL} \
             --min-instances=1 --memory=512Mi \
             --allow-unauthenticated \
             --quiet

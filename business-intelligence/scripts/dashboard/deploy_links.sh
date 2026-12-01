@@ -36,6 +36,8 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 WHATSAPP_NUMBER="${WHATSAPP_NUMBER:-}"
 SITE_BOOKING_URL="${SITE_BOOKING_URL:-https://www.gojiphysio.com/book}"
 WHATSAPP_FALLBACK_URL="${WHATSAPP_FALLBACK_URL:-https://www.gojiphysio.com}"
+# Goji Mama gift-only Plato booking URL (kept out of this public repo).
+MAMA_PLATO_URL="${MAMA_PLATO_URL:-}"
 
 echo "============================================================"
 echo " Goji — publishing the click-to-WhatsApp redirector"
@@ -53,7 +55,7 @@ echo "==> Deploying ${SERVICE} (APP_MODE=links)"
 gcloud run deploy "${SERVICE}" \
   --project="${PROJECT}" --region="${REGION}" --source="${HERE}" \
   --service-account="${SA}" \
-  --set-env-vars=GCP_PROJECT=${PROJECT},CACHE_TTL_SECONDS=300,APP_MODE=links,WHATSAPP_NUMBER=${WHATSAPP_NUMBER},WHATSAPP_FALLBACK_URL=${WHATSAPP_FALLBACK_URL},SITE_BOOKING_URL=${SITE_BOOKING_URL} \
+  --set-env-vars=GCP_PROJECT=${PROJECT},CACHE_TTL_SECONDS=300,APP_MODE=links,WHATSAPP_NUMBER=${WHATSAPP_NUMBER},WHATSAPP_FALLBACK_URL=${WHATSAPP_FALLBACK_URL},SITE_BOOKING_URL=${SITE_BOOKING_URL},MAMA_PLATO_URL=${MAMA_PLATO_URL} \
   --allow-unauthenticated \
   --quiet
 

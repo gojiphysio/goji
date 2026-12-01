@@ -195,7 +195,9 @@ PROMO_99_TEXT = (
 )
 # slug -> {kind, label, text?}. kind="whatsapp" → wa.me deep link with `text`;
 # kind="book" → our website /book form (also covers legacy '*-plato' slugs —
-# see LINK_SLUGS below). The founder signs off on the WhatsApp wording.
+# see LINK_SLUGS below); kind="pay" → a Stripe Payment Link; kind="url" → the
+# fixed `url` on the entry (campaign targets such as a Plato booking page).
+# The founder signs off on the WhatsApp wording.
 LINK_SLUGS: dict[str, dict] = {
     # Slug = "<channel>-<destination>" — both explicit, no assumed default, so a
     # channel whose primary CTA isn't WhatsApp reads just as clearly.
@@ -258,6 +260,29 @@ LINK_SLUGS: dict[str, dict] = {
         "gift-voucher",
         "socks-girl-grip", "socks-girl-nongrip", "socks-gang-grip", "socks-gang-nongrip",
     )},
+    # --- Campaign: Goji Mama postpartum gift box (kind "url" = fixed target) ---
+    # The printed gift card's QR is `qr-mama` → the password-gated /mama/ page;
+    # its "Book my teleconsult" CTA is `web-mama-plato` → a Plato booking page
+    # that exists only for this gift (no code at booking). This repo is public,
+    # so that URL comes from the MAMA_PLATO_URL env var (GitHub secret, masked
+    # in the public Actions logs) and falls back to the site while unset.
+    # Delete this block when the gift is retired.
+    "qr-mama":        {"kind": "url", "label": "Goji Mama card",
+                       "url": "https://www.gojiphysio.com/mama/"},
+    "web-mama-plato": {"kind": "url", "label": "Goji Mama page",
+                       "url": os.environ.get("MAMA_PLATO_URL", "")},
+    # Goji's own gift privilege (20% off the first appointment) → WhatsApp.
+    "web-mama-wa": {"kind": "whatsapp", "label": "Goji Mama page",
+                    "text": "Hi Goji! I'm a Goji Mama and would like to book my first "
+                            "appointment with my 20% gift privilege."},
+    # Partner privileges: one slug per brand so clicks per partner are countable.
+    "web-mama-kydra":  {"kind": "url", "label": "Goji Mama → KYDRA", "url": "https://www.kydra.co/"},
+    "web-mama-cheak":  {"kind": "url", "label": "Goji Mama → cheak", "url": "https://www.cheak.com/"},
+    "web-mama-kex":    {"kind": "url", "label": "Goji Mama → Kex Society", "url": "https://kexsociety.com/"},
+    "web-mama-needy":  {"kind": "url", "label": "Goji Mama → The Needy Socks", "url": "https://theneedysocks.com/"},
+    "web-mama-roots2": {"kind": "url", "label": "Goji Mama → roots²",
+                        "url": "https://www.roots2.sg/product-page/03-post-partum-shedding-1-bottle"},
+    "web-mama-mitera": {"kind": "url", "label": "Goji Mama → Mitera", "url": "https://mitera.sg/"},
 }
 # Shop item → Stripe Payment Link (scripts/shop/stripe_catalog.py writes these to
 # shop_links.<mode>.json; paste the live ones here). An item with no URL yet
@@ -1566,9 +1591,10 @@ GROUP BY c.slug
     book_by_slug: dict[str, int] = {}
     for r in rows:
         kind = LINK_SLUG_KIND.get(r["slug"])
-        if kind is None or kind == "pay":
+        if kind is None or kind in ("pay", "url"):
             # unknown slug = bot/scanner traffic, not a marketing channel; shop
-            # (pay) clicks are neither a WhatsApp nor a booking CTA.
+            # (pay) and fixed-target campaign (url) clicks are neither a
+            # WhatsApp nor a /book-form CTA, so they'd skew the split.
             continue
         n = _to_int(r["clicks"])
         if kind == "book":  # website /book form (incl. retired *-plato slugs)
@@ -4268,6 +4294,8 @@ def _slug_target(slug: str, click_id: str | None = None, preselect: str = "") ->
     cfg = LINK_SLUGS.get(slug)
     if not cfg:
         return WHATSAPP_FALLBACK_URL
+    if cfg["kind"] == "url":
+        return cfg["url"] or WHATSAPP_FALLBACK_URL  # target not configured yet
     if cfg["kind"] == "pay":
         url = SHOP_PAY_URLS.get(cfg["item"])
         if not url:
