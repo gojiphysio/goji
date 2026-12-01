@@ -125,10 +125,7 @@ export const services: Service[] = [
     title: "Private Pilates",
     lead: "Mat and reformer Pilates with our STOTT PILATES® certified instructor, in private 1:1 or 2:1 sessions.",
     meta: ["55 min", "1:1 or 2:1 reformer"],
-    // Introductory price (active promotion; no end date published). Usual price
-    // is shown beside it. Update `priceUsual`/`price` together when it ends.
-    price: "149",
-    priceUsual: "160",
+    price: "160",
     priceNote: "",
     supportsHome: false,
     durationMin: 55,
