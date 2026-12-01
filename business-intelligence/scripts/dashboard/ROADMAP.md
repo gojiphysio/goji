@@ -1,5 +1,18 @@
 # Dashboard roadmap
 
+## December 2026 — booking attribution and metric history
+
+- The acquisition Sankey counts server-confirmed WhatsApp-agent booking sessions
+  alongside native website bookings. Website completions through an agent link
+  remain native; retired lead wins no longer stand in for booking confirmations.
+- Agent activity has Day / Week / Month views within the selected date range:
+  new conversations, booked chats, failures, drop-offs, handovers, rescues, open
+  chats, and success/failure rates. Calendar buckets use conversation starts in
+  SGT and show incomplete periods explicitly.
+- Overview shows recognised revenue per distinct served patient for all time
+  and each calendar month, with a month picker and the latest 12 months plotted.
+  The current month is to date; all-time patients are deduplicated across months.
+
 ## ✅ Phase 1 — Subdomain split + auth (done)
 
 - `dashboard.gojiphysio.com` — founders/finance only (`APP_MODE=dashboard`)

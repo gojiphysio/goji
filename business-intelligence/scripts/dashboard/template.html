@@ -797,6 +797,9 @@
       padding: 2px 7px; border-radius: 999px;
       background: #efe9df; color: var(--ink-soft); margin-left: 4px;
     }
+    .metric-controls { display:flex; flex-wrap:wrap; gap:12px; align-items:center; margin:12px 0; }
+    .metric-controls .seg { min-height:40px; padding:8px 12px; }
+    .metric-controls select { font:inherit; max-width:100%; padding:8px; border:1px solid var(--border); border-radius:6px; background:var(--paper, #fff); color:var(--ink); }
     /* ===== Agent tab (WhatsApp assistant) ===== */
     #page-agent .kpi-row { grid-template-columns: repeat(3, 1fr); }
     .agent-empty { text-align: center; padding: 36px 16px; color: var(--ink-soft); font-size: 14px; }
@@ -1000,6 +1003,18 @@
         <div class="kpi-sub" id="kpi_upcoming_sub">Booked patient sessions on the calendar — group classes count once</div>
       </div>
     </div>
+
+    <section class="q" id="revenue_patient_section">
+      <h2>Average revenue per patient <span class="badge live">Live</span></h2>
+      <div class="subtitle">Recognised revenue ÷ distinct patients served. Only revenue linked to a patient is included. Calendar-month figures and all time, independent of the date filter above.</div>
+      <div class="metric-controls"><label for="revenue_patient_month">Month</label><select id="revenue_patient_month" aria-label="Revenue per patient month"></select></div>
+      <div class="kpi-row">
+        <div class="kpi-card"><div class="kpi-label">All time</div><div class="kpi-value" id="revenue_patient_all">—</div><div class="kpi-sub" id="revenue_patient_all_sub"></div></div>
+        <div class="kpi-card"><div class="kpi-label" id="revenue_patient_month_label">This month</div><div class="kpi-value" id="revenue_patient_month_value">—</div><div class="kpi-trend" id="revenue_patient_trend" hidden></div><div class="kpi-sub" id="revenue_patient_month_sub"></div></div>
+      </div>
+      <div class="chart-wrap small"><canvas id="revenuePatientChart"></canvas></div>
+      <div class="subtitle">Monthly history shows the latest 12 months. The current month is month to date; a dash means no patients were served.</div>
+    </section>
 
     <section class="q" id="projection_section" style="display:none;">
       <h2>Monthly revenue &amp; bookings trajectory <span class="badge live">Live</span></h2>
@@ -1634,6 +1649,7 @@
       <div class="subtitle">How people reach a booking: <strong>where they arrive from</strong> &rarr; the <strong>surface</strong> they land on (our website or the /links link-in-bio page) &rarr; the <strong>CTA</strong> they tap &rarr; whether they <strong>booked</strong>. The website is a surface here, fed by discovery channels &mdash; not the top of the funnel. Thicker bands mean more people; one-off referrers fold into “Other” to keep it readable.</div>
       <div class="chart-wrap tall"><canvas id="mktFunnelChart"></canvas></div>
       <div class="funnel-legend" id="mkt_funnel_legend"></div>
+      <div class="subtitle" id="mkt_funnel_bookings"></div>
     </section>
 
     <!-- 4. On-site path & booking drop-off — the golden flow. -->
@@ -1750,10 +1766,25 @@
       </section>
 
       <section class="q">
-        <h2>Pure-agent success by week</h2>
-        <div class="subtitle">Last 12 weeks. Ended conversations the agent finished alone with a booking or an answer.</div>
+        <h2>Agent activity over time</h2>
+        <div class="subtitle">Conversations started <span class="range-label">last 30 days</span>, grouped in Singapore time. New conversations include returning customers after 24 hours of quiet. Outcomes update as chats finish; failures exclude drop-offs and still-open chats.</div>
+        <div class="metric-controls">
+          <span class="seg-toggle" id="agent_grain" role="group" aria-label="Group agent metrics by">
+            <button type="button" class="seg" data-grain="day" aria-pressed="false">Day</button>
+            <button type="button" class="seg active" data-grain="week" aria-pressed="true">Week</button>
+            <button type="button" class="seg" data-grain="month" aria-pressed="false">Month</button>
+          </span>
+          <label for="agent_metric">Metric</label>
+          <select id="agent_metric">
+            <option value="activity">New conversations, bookings &amp; failures</option>
+            <option value="support">Handovers, rescues &amp; open chats</option>
+            <option value="rates">Success &amp; failure rates</option>
+          </select>
+        </div>
+        <div class="subtitle" id="agent_activity_totals"></div>
         <div class="chart-wrap small" id="agent_weekly_wrap"><canvas id="agentWeeklyChart"></canvas></div>
-        <div class="agent-none" id="agent_weekly_none" hidden>No ended conversations in the last 12 weeks.</div>
+        <div class="agent-none" id="agent_weekly_none" hidden>No conversations in this period.</div>
+        <div class="subtitle">Weeks start Monday; months are calendar months. * marks a partial bucket. Rates use ended conversations only.</div>
       </section>
 
       <section class="q">
@@ -3185,6 +3216,9 @@
       const flows = fp.flows || [];
       const legend = document.getElementById('mkt_funnel_legend');
       const haveSankey = !!(window.Chart && window['chartjs-chart-sankey']);
+      document.getElementById('mkt_funnel_bookings').textContent =
+        `${fmtInt(fp.booked_native || 0)} website booking sessions · ${fmtInt(fp.booked_wa || 0)} booked through the WhatsApp agent. `
+        + 'Agent links completed on the website count once under Native booking. Direct chats need no tracked tap. Counts are sessions, not appointments or new patients.';
 
       // Rebuild rather than update() in place: the sankey plugin keeps its old
       // node/flow elements across a data swap and calls the colour callbacks
@@ -3291,9 +3325,10 @@
 
     /* ===== Agent tab (WhatsApp assistant) =====
        r.wa_agent / r.wa_agent_prev / r.wa_agent_outcomes are per range;
-       DATA.wa_agent_weekly and DATA.wa_agent_autonomy are fixed windows. Every
+       r.wa_agent_trends follows the range; autonomy is a fixed window. Every
        fetch degrades to empty, so "no data at all" shows the empty state. */
     let agentWeeklyChart;
+    let agentTrendData = {}, agentGrain = 'week';
     const AGENT_SCORE_ORDER = ['success', 'neutral', 'failure', 'soft_failure', 'open'];
     const AGENT_SCORE_LABELS = { success: 'Success', neutral: 'Neutral', failure: 'Failure',
                                  soft_failure: 'Soft failure', open: 'Open' };
@@ -3384,6 +3419,8 @@
                   ps, pe, { lowerIsBetter: true });
 
       renderAgentMix(r.wa_agent_outcomes || []);
+      agentTrendData = r.wa_agent_trends || {};
+      renderAgentActivity();
     }
 
     function renderAgentMix(rows) {
@@ -3428,7 +3465,6 @@
     function renderAgentStatic() {
       if (!agentHasData()) return;
       renderAgentAutonomy(DATA.wa_agent_autonomy || []);
-      renderAgentWeekly(DATA.wa_agent_weekly || []);
     }
 
     function renderAgentAutonomy(rows) {
@@ -3457,37 +3493,95 @@
       }).join('');
     }
 
-    function renderAgentWeekly(weeks) {
-      const pts = weeks.filter(w => w.success_rate != null);
-      document.getElementById('agent_weekly_wrap').hidden = !pts.length;
-      document.getElementById('agent_weekly_none').hidden = !!pts.length;
-      if (!pts.length) return;
-      const labels = weeks.map(w => {
-        const d = new Date(w.week + 'T00:00:00');
-        return isNaN(d) ? w.week : d.getDate() + ' ' + MONTHS_SHORT[d.getMonth()];
+    function renderAgentActivity() {
+      const rows = agentTrendData[agentGrain] || [];
+      const mode = document.getElementById('agent_metric').value;
+      const definitions = {
+        activity: [['conversations', 'New conversations', COBALT], ['bookings', 'Booked chats', GREEN],
+                   ['failures', 'Failures', '#c44a3a'], ['dropped', 'Drop-offs', GOLD]],
+        support: [['handovers', 'Handovers', NEUTRAL], ['rescued', 'Rescues', '#c44a3a'], ['open', 'Still open', GOLD]],
+        rates: [['success_rate', 'Pure-agent success', GREEN], ['failure_rate', 'Failure rate', '#c44a3a']],
+      };
+      const defs = definitions[mode];
+      if (agentWeeklyChart) { agentWeeklyChart.destroy(); agentWeeklyChart = null; }
+      document.getElementById('agent_weekly_wrap').hidden = !rows.length;
+      document.getElementById('agent_weekly_none').hidden = !!rows.length;
+      const total = key => rows.reduce((sum, r) => sum + (r[key] || 0), 0);
+      setAgentText('agent_activity_totals', rows.length
+        ? `${fmtInt(total('conversations'))} new conversations · ${fmtInt(total('failures'))} failures · ${fmtInt(total('dropped'))} drop-offs · ${fmtInt(total('bookings'))} booked chats`
+        : '');
+      if (!rows.length) return;
+      const labels = rows.map(r => {
+        const d = new Date(r.bucket + 'T00:00:00');
+        return (agentGrain === 'month' ? MONTHS_SHORT[d.getMonth()] + ' ' + String(d.getFullYear()).slice(-2)
+          : d.getDate() + ' ' + MONTHS_SHORT[d.getMonth()]) + (r.partial ? '*' : '');
       });
-      if (agentWeeklyChart) agentWeeklyChart.destroy();
       agentWeeklyChart = new Chart(document.getElementById('agentWeeklyChart'), {
         type: 'line',
-        data: { labels, datasets: [{
-          label: 'Pure-agent success', data: weeks.map(w => w.success_rate),
-          borderColor: GREEN, backgroundColor: GREEN + '22', fill: true, tension: 0.25,
-          spanGaps: true, pointRadius: 3, pointBackgroundColor: GREEN, borderWidth: 2,
-        }] },
+        data: { labels, datasets: defs.map(([key, label, color]) => ({
+          label, data: rows.map(r => r[key]), borderColor: color, backgroundColor: color,
+          tension: 0.15, spanGaps: false, pointRadius: rows.length > 45 ? 0 : 3, borderWidth: 2,
+        })) },
         options: {
           responsive: true, maintainAspectRatio: false,
+          interaction: { mode: 'index', intersect: false },
           plugins: {
-            legend: { display: false },
+            legend: { position: 'bottom' },
             tooltip: { callbacks: {
-              title: items => items.length ? 'Week of ' + items[0].label : '',
-              label: ctx => {
-                const w = weeks[ctx.dataIndex];
-                return fmtPct(w.success_rate) + ' (' + w.agent_success + ' of ' + w.ended + ' ended)';
-              },
+              title: items => items.length ? rows[items[0].dataIndex].bucket
+                + (rows[items[0].dataIndex].partial ? ' (partial period)' : '') : '',
+              label: ctx => ctx.dataset.label + ': ' + (mode === 'rates' ? fmtPct(ctx.raw) : fmtInt(ctx.raw)),
             } },
           },
-          scales: { y: { beginAtZero: true, max: 100, ticks: { callback: v => v + '%' } } },
+          scales: { x: { ticks: { maxTicksLimit: 12 } },
+            y: { beginAtZero: true, ...(mode === 'rates' ? { max: 100, ticks: { callback: v => v + '%' } } : { ticks: { precision: 0 } }) } },
         },
+      });
+    }
+
+    let revenuePatientChart;
+    function renderRevenuePerPatient() {
+      const data = DATA.revenue_per_patient || {};
+      const all = data.all_time || {};
+      const months = data.months || [];
+      const monthName = m => new Date(m + 'T00:00:00').toLocaleDateString('en-SG', { month: 'short', year: 'numeric' });
+      const detail = r => `${fmt$(r.revenue || 0)} recognised · ${fmtInt(r.patients || 0)} patients`;
+      setAgentText('revenue_patient_all', all.average == null ? '—' : fmt$(all.average));
+      setAgentText('revenue_patient_all_sub', detail(all));
+      const select = document.getElementById('revenue_patient_month');
+      select.replaceChildren();
+      [...months].reverse().forEach(r => {
+        const option = document.createElement('option');
+        option.value = r.month;
+        option.textContent = monthName(r.month) + (r.partial ? ' (to date)' : '');
+        select.appendChild(option);
+      });
+      select.disabled = !months.length;
+      const update = () => {
+        const index = months.findIndex(r => r.month === select.value);
+        const r = months[index] || {};
+        const prev = months[index - 1];
+        setAgentText('revenue_patient_month_label', r.month ? monthName(r.month) + (r.partial ? ' · to date' : '') : 'No monthly data');
+        setAgentText('revenue_patient_month_value', r.average == null ? '—' : fmt$(r.average));
+        setAgentText('revenue_patient_month_sub', detail(r));
+        // A partial month is not comparable with a full previous month.
+        renderTrend('revenue_patient_trend', r.partial ? null : r.average,
+          prev && prev.average, prev && prev.month,
+          prev && new Date(new Date(r.month + 'T00:00:00Z').getTime() - 86400000).toISOString().slice(0, 10));
+      };
+      select.onchange = update;
+      update();
+      if (revenuePatientChart) revenuePatientChart.destroy();
+      const recent = months.slice(-12);
+      revenuePatientChart = new Chart(document.getElementById('revenuePatientChart'), {
+        type: 'bar', data: { labels: recent.map(r => monthName(r.month) + (r.partial ? '*' : '')),
+          datasets: [{ label: 'Revenue per patient', data: recent.map(r => r.average),
+            backgroundColor: recent.map(r => r.partial ? COBALT + '66' : COBALT), borderRadius: 4 }] },
+        options: { responsive: true, maintainAspectRatio: false,
+          plugins: { legend: { display: false }, tooltip: { callbacks: {
+            label: ctx => fmt$(ctx.raw) + ' per patient',
+            afterLabel: ctx => detail(recent[ctx.dataIndex]),
+          } } }, scales: { y: { beginAtZero: true, ticks: { callback: v => fmt$(v) } } } },
       });
     }
 
@@ -3592,11 +3686,25 @@
       renderUpcoming(DATA.upcoming_sessions);
       renderMarketingStatic();
       renderAgentStatic();
+      renderRevenuePerPatient();
+      initAgentTrendControls();
 
       initPL();
       initPageNav();
       initCommissionCalculator();
       initPrintOverview();
+    }
+
+    function initAgentTrendControls() {
+      document.querySelectorAll('[data-grain]').forEach(button => button.addEventListener('click', () => {
+        agentGrain = button.dataset.grain;
+        document.querySelectorAll('[data-grain]').forEach(b => {
+          b.classList.toggle('active', b === button);
+          b.setAttribute('aria-pressed', String(b === button));
+        });
+        renderAgentActivity();
+      }));
+      document.getElementById('agent_metric').addEventListener('change', renderAgentActivity);
     }
 
     // Provider-attribution alert dismissals are persisted server-side

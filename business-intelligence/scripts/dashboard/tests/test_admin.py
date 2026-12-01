@@ -325,7 +325,7 @@ def test_build_funnel_paths_discovery_surface_cta_booked():
         "book_by_slug": {"bio-book": 20, "web-book": 24, "ads-book": 28, "web-plato": 9, "book": 3},
     }
     web_channels = {"Google Ads": 100, "Instagram": 70, "Direct": 55}
-    booking_funnel = {"booked": 7}
+    booking_funnel = {"booked": 7, "booked_whatsapp": 12}
     f = app._build_funnel_paths(link_clicks, {"new_patients": 47},
                                 {"whatsapp": 12, "instagram": 3},
                                 web_channels, booking_funnel)
@@ -351,7 +351,7 @@ def test_build_funnel_paths_discovery_surface_cta_booked():
     assert flows[("Other", "Native booking")] == 3
 
     # Outcome: Native booking -> Booked = confirmed bookings; WhatsApp -> Booked =
-    # won whatsapp leads (non-whatsapp wins are NOT pulled in).
+    # server-confirmed WhatsApp sessions (legacy lead wins are NOT pulled in).
     assert flows[("Native booking", "Booked")] == 7
     assert flows[("WhatsApp", "Booked")] == 12
     assert f["booked_native"] == 7 and f["booked_wa"] == 12
