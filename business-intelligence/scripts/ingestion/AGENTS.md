@@ -88,3 +88,6 @@ as it succeeds (not buffered to the end), so a re-run can't publish twice.
 - Charged leave days differ from calendar absence spans (a half-day can charge
   zero). Payroll patterns are **not verified clinical rosters**; never use them
   as an actual utilisation denominator without reconciliation. See `payboy/README.md`.
+- For `load_table_from_json` into native BigQuery `JSON` fields, pass Python
+  objects, not `json.dumps` strings; the latter become JSON string values and
+  `JSON_VALUE(..., '$.field')` returns NULL. Verify extracted fields after loading.

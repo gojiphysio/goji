@@ -292,7 +292,7 @@ def snapshot_rows(leaves, patterns, start, end, loaded_at, run_id):
             rows.append({"_loaded_at": loaded_at, "run_id": run_id, "record_type": kind,
                          "clinician_id": record.get("clinician_id"),
                          "source_id": record.get("source_id") or hashlib.sha256(payload.encode()).hexdigest(),
-                         "coverage_start": start, "coverage_end": end, "payload": payload})
+                         "coverage_start": start, "coverage_end": end, "payload": record})
     return rows
 
 
@@ -300,7 +300,7 @@ def load_snapshot(rows, project, archive_bucket):
     from google.cloud import bigquery, storage
     # Publish the sanitised CSV archive first; the BQ manifest is the commit point.
     if archive_bucket:
-        leaves = [json.loads(r["payload"]) for r in rows if r["record_type"] == "leave"]
+        leaves = [r["payload"] for r in rows if r["record_type"] == "leave"]
         buf = io.StringIO()
         fields = ["clinician_id", "start_date", "end_date", "day_part", "amount_days", "reported_days_within_range", "approval_state"]
         writer = csv.DictWriter(buf, fieldnames=fields)
