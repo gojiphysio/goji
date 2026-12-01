@@ -195,7 +195,10 @@ so a token change reflows everything (styleguide is the QA surface).
 - **A reviewed condition page carries a byline** via `reviewer: { name, slug }`
   frontmatter (optional, see above); the template renders "Reviewed by <name>" linking to
   `/team/<slug>` and emits `reviewedBy` in the MedicalWebPage JSON-LD.
-- **Meta descriptions ≤160 chars.**
+- **Meta descriptions ≤160 chars.** Google can rewrite them from visible
+  content: keep utility-page introductions concrete and aligned with the meta
+  description, rather than relying on a service list or generic reassurance.
+  A source fix needs a recrawl and cannot guarantee the exact search snippet.
 - **Internal page links end in `/`** (`/conditions/vertigo/`). Cloudflare
   Pages 308s the bare form; `check_dist.py` fails the PR on it.
 - **`seoTitle` (services and conditions) overrides only the `<title>`.** Use it
