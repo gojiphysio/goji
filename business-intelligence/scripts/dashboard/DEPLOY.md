@@ -497,3 +497,17 @@ block and would silently drop `BQ_PROJECT` with it.
 - BQ: each page load is ~10 cheap queries (~few MB scanned each). Cached
   for 5 minutes so reloads don't multiply that. Should be free-tier-shaped.
 - Secret Manager: 6 secret access calls per cold start. Free tier covers it.
+
+## Payboy leave source (December 2026)
+
+`payboy-ingest` refreshes approved leave for PCL, PCN, PKN and ICT every Monday
+at 06:23 SGT and on the first of each month at 06:37 SGT. It logs in afresh using
+Secret Manager `payboy-login`, archives sanitised CSVs privately, and loads
+`raw_payboy` → `stg.payboy_snapshots` → `marts.fct_payboy_leave`,
+`fct_payboy_work_patterns` and `fct_payboy_sync_status`. CI gate: `PAYBOY_ENABLED`.
+The runtime uses its own least-privilege `payboy-sa`. See
+[the source runbook](../ingestion/payboy/README.md) for schedules, rotation and checks.
+
+Check freshness before analysis. Payroll patterns are not verified clinical
+rosters; no actual utilisation percentage is derived from them yet. No dashboard
+UI or notification channel is added by this source integration.

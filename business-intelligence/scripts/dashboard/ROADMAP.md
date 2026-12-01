@@ -159,7 +159,11 @@ Is a 15-min lag acceptable for the schedule view?
 
 - Package liability aging — deferred revenue bucketed by staleness (packs sold
   >30/60/90d ago with unused sessions)
-- Slot utilisation rate — sessions booked / available capacity
+- Slot utilisation rate — completed treatment minutes / available clinical minutes.
+  Payboy approved leave and payroll patterns now feed BigQuery (December 2026;
+  see `../ingestion/payboy/README.md`). Remaining dependency: reconcile actual
+  clinical rosters, holidays and non-clinical time; payroll defaults alone do not
+  establish available capacity. Keep actual utilisation unmeasured until verified.
 - `marketing` role — tab-gated read-only access to Demographics, Referrals,
   Treatment Mix, Cohort on `dashboard.*`; no P&L or commission
 - Xero integration — optional now: the P&L tab reads actual costs from the Cash
