@@ -476,10 +476,12 @@ Go-live status (2026-11-30):
 - [x] PayNow and cards are on in Stripe's default payment method configuration.
 - [x] Live catalogue synced (`../shop/stripe_catalog.py --apply`, live key):
   17 products/prices/links; `shop_links.live.json` updated. The old Private
-  Pilates links at the intro prices were deactivated. **`gift-box-postpartum`
-  is not in live Stripe yet**: its price is still marked `inferred` in
-  `catalog.json`. Confirm the price, drop `inferred`, and re-run the sync, or
-  the gift box fails with "unknown item".
+  Pilates links at the intro prices were deactivated.
+- [ ] `gift-box-postpartum` in live Stripe: price confirmed at $199 and
+  `inferred` dropped from `catalog.json` (2026-12-01); **re-run the live sync**
+  (`../shop/stripe_catalog.py --apply`, live key) to create it. Until then the
+  gift box fails at checkout with "unknown item". The cart picks it up within
+  5 minutes (`PRICE_CACHE_S`); no redeploy needed.
 - [x] Live webhook `we_1UhMQH...` to `https://booking.gojiphysio.com/api/stripe/webhook`
   for `checkout.session.completed` and `checkout.session.async_payment_succeeded`.
 - [x] Secret Manager: `stripe-live-key` (restricted key) and
