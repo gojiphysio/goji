@@ -248,7 +248,7 @@ const schema = {
       {move.map((c, i) => (
         <article id={c.id} class:list={["shop-pkg shop-coll__grid", i % 2 && "shop-coll__grid--flip"]} data-coll>
           <div class="shop-coll__media">
-            {c.photo && <PetalPhoto src={c.photo.src} alt={c.photo.alt} position={c.photo.position} flip={i % 2 === 1} paint class="shop-coll__frame" />}
+            {c.photo && <PetalPhoto src={c.photo.src} alt={c.photo.alt} position={c.photo.position} zoom={c.photo.zoom} flip={i % 2 === 1} paint class="shop-coll__frame" />}
           </div>
           <div class="shop-coll__body">
             {c.ledBy && <p class:list={["shop-pkg__led", i === 1 && "shop-pkg__led--physio"]}>{c.ledBy}</p>}

@@ -99,7 +99,7 @@ export interface ShopCollection {
   /** A small policy link under the purchase options. */
   policy?: { href: string; label: string };
   /** A photo, or a watercolour bloom when there's no photo yet. */
-  photo?: { src: string; alt: string; position?: string };
+  photo?: { src: string; alt: string; position?: string; zoom?: number };
   bloom?: "berry" | "flower" | "ripen" | "sprig";
   /** Shown under the art when the collection has no photo yet. */
   artCaption?: string;
@@ -295,7 +295,7 @@ export const SHOP: ShopCollection[] = [
   },
   {
     id: "clinical-pilates-sc",
-    title: "Clinical Pilates & Strength & Conditioning",
+    title: "Clinical Pilates | Strength & Conditioning",
     tagline: "Get stronger, with the right support.",
     ledBy: "Physiotherapist-led",
     lead:
@@ -304,7 +304,7 @@ export const SHOP: ShopCollection[] = [
     meta: ["55 minutes", "Physiotherapist-led", "Available in 1:1 and 2:1"],
     note: "Packages are valid for six months from your first session.",
     ask: "New to Clinical Pilates or exercising with an injury? Speak to our team to find the right starting point for you.",
-    photo: { src: "/photos/services/strength-conditioning.webp", alt: "A woman training with a kettlebell during a Goji Strength & Conditioning session." },
+    photo: { src: "/photos/services/strength-conditioning.webp", alt: "A woman training with a kettlebell during a Goji Strength & Conditioning session.", position: "50% 100%", zoom: 1.15 },
     groups: SESSION_GROUPS,
     options: [
       { key: "cpsc-1to1-1", group: "1:1", sessions: 1, name: "Ala-carte", cartName: "Clinical Pilates & S&C 1:1, ala-carte", price: "$180", status: "buy", slug: "web-pay-cpsc-1to1-1" },
