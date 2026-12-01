@@ -116,6 +116,13 @@ See `DEPLOY.md`.
   table, so it stays collapsed to groups, with lines one click away.
 
 ## Agent tab (WhatsApp assistant)
+- **Activity trends follow the selected range.** `fetch_wa_agent_trends` groups
+  conversation starts in SGT by day, Monday week or calendar month. Aggregate
+  each grain in SQL; never average daily rates into weekly/monthly rates.
+  Zero-fill quiet buckets, keep rates null with no ended chats, and mark partial
+  boundary buckets. `failure` and `soft_failure` (drop-offs) are separate; an
+  open conversation is neither. These are start-date cohorts, not events on
+  the day an outcome happened.
 - **Reads views, never the event log.** `fetch_wa_agent_*` read
   `marts.wa_agent_conversations` (per range, dated by `conversation_start` in
   SGT) and `marts.wa_agent_intent_autonomy` (fixed 90 days), both built on
@@ -277,8 +284,15 @@ See `DEPLOY.md`.
   (`fetch_web_channels` / `web_session_events`, classified by utm/gclid/referer);
   **Surface → CTA** = go-link taps (`link_click_events` slug splits; `web-*` under
   Website, `bio-*` under Link in bio (/links) + an Instagram→Link in bio edge, `gbp/ads/qr/ig`
-  bypass the site straight to a CTA); **CTA → Booked** = confirmed native bookings
-  (`booking_funnel.booked`) and won WhatsApp leads (`lead_wins`). The click-id
+  bypass the site straight to a CTA); **CTA → Booked** = confirmed booking
+  sessions from `booking_funnel_events`, dated in SGT: `wa-` sessions are
+  WhatsApp-agent bookings; other sessions are native website bookings. The
+  booking service only emits `confirmed` after a real successful creation, not
+  a dry run or reschedule. Keep WhatsApp stages out of the website drop-off
+  bars and conversion rate. Do not clamp booked chats to taps (people message
+  directly), add legacy lead wins (first visits), or add Agent-tab bookings
+  (which also credit website bookings and use conversation cohorts). A `wa-book`
+  link completed on `/book` counts once as native. The click-id
   passthrough (`/r/<slug>?cid=` for `-book` slugs → beacon `go_click_id`) closes
   the old "no FK from `link_click_events`" gap for the on-site journey.
   `renderFunnelSankey` degrades gracefully if the plugin or any stream is missing.
@@ -302,3 +316,12 @@ See `DEPLOY.md`.
   path & booking drop-off** section next to `renderWebPages` (per-page bars) and
   `renderOnsiteFlow` (booked / bailed-to-WhatsApp / dropped), so the whole golden
   flow reads in one place.
+
+## Revenue per patient (Overview)
+- `fetch_revenue_per_patient` divides patient-linked recognised revenue by
+  distinct served patients from `fct_service_delivered`, separately for all time
+  and each calendar month through today. Exclude unlinked revenue from both
+  sides. Lifetime patients are deduplicated across months, never summed monthly
+  counts; monthly averages are not lifetime value. Months with no patients show
+  `—`, and the current month is labelled to date with no full-month comparison.
+  This section has its own month picker, independent of the global range.

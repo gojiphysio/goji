@@ -9,7 +9,7 @@ from __future__ import annotations
 import base64
 import importlib
 import os
-from datetime import date
+from datetime import date, datetime
 
 import pytest
 
@@ -22,7 +22,7 @@ app = importlib.import_module("app")
 
 START, END = date(2026, 11, 1), date(2026, 11, 18)
 WA_FETCHES = ("fetch_wa_agent_summary", "fetch_wa_agent_outcomes",
-              "fetch_wa_agent_weekly", "fetch_wa_agent_autonomy")
+              "fetch_wa_agent_trends", "fetch_wa_agent_autonomy")
 
 
 def _missing_view(_sql):
@@ -41,7 +41,7 @@ SUMMARY_ROW = {
 
 @pytest.mark.parametrize("name,args,expected", [
     ("fetch_wa_agent_outcomes", (START, END), []),
-    ("fetch_wa_agent_weekly", (END,), []),
+    ("fetch_wa_agent_trends", (START, END), {"day": [], "week": [], "month": []}),
     ("fetch_wa_agent_autonomy", (), []),
 ])
 def test_list_fetches_degrade_when_views_are_missing(monkeypatch, name, args, expected):
@@ -116,15 +116,27 @@ def test_outcomes_keep_any_value_and_drop_empty_rows(monkeypatch):
     ]
 
 
-def test_weekly_success_rate_per_week(monkeypatch):
+def test_trends_fill_gaps_and_recompute_rates_for_each_grain(monkeypatch):
     monkeypatch.setattr(app, "_query", lambda _sql: [
-        {"week": date(2026, 11, 2), "conversations": 12, "ended": 10, "agent_success": 7},
-        {"week": date(2026, 11, 9), "conversations": 3, "ended": 0, "agent_success": 0},
+        {"grain": "day", "bucket": date(2026, 11, 2), "conversations": 12, "ended": 10, "agent_success": 7, "failures": 2},
+        {"grain": "day", "bucket": date(2026, 11, 9), "conversations": 3, "ended": 0, "open": 3},
+        {"grain": "week", "bucket": date(2026, 11, 2), "conversations": 12, "ended": 10, "agent_success": 7},
+        {"grain": "week", "bucket": date(2026, 11, 9), "conversations": 3, "ended": 0, "open": 3},
+        {"grain": "month", "bucket": date(2026, 11, 1), "conversations": 15, "ended": 10, "agent_success": 7, "failures": 2},
     ])
-    weeks = app.fetch_wa_agent_weekly(END)
-    assert weeks[0] == {"week": "2026-11-02", "conversations": 12, "ended": 10,
-                        "agent_success": 7, "success_rate": 70.0}
-    assert weeks[1]["success_rate"] is None
+    trends = app.fetch_wa_agent_trends(START, END)
+    assert len(trends["day"]) == 18
+    assert trends["day"][1]["success_rate"] == 70.0
+    assert trends["day"][1]["failure_rate"] == 20.0
+    assert trends["day"][2]["conversations"] == 0
+    assert trends["day"][2]["success_rate"] is None
+    assert trends["week"][0]["bucket"] == "2026-10-26"
+    assert trends["week"][0]["partial"] is True
+    assert trends["week"][1]["partial"] is False
+    assert trends["week"][2]["success_rate"] is None
+    assert trends["month"][0]["success_rate"] == 70.0
+    assert trends["month"][0]["partial"] is True
+    assert {sum(r["conversations"] for r in points) for points in trends.values()} == {15}
 
 
 def test_autonomy_shares_and_badges(monkeypatch):
@@ -139,6 +151,26 @@ def test_autonomy_shares_and_badges(monkeypatch):
     assert row["unchanged_pct"] == 96.0
     assert row["ready_to_promote"] is True and row["demoted"] is False
     assert f"LIMIT {app.WA_AUTONOMY_MAX_ROWS}" in seen[0]
+
+
+def test_all_time_trends_start_at_first_chat_and_stop_today(monkeypatch):
+    class Clock:
+        @staticmethod
+        def now(tz):
+            return datetime(2026, 12, 1, 12, tzinfo=tz)
+    monkeypatch.setattr(app, "datetime", Clock)
+    monkeypatch.setattr(app, "_query", lambda sql: [
+        {"grain": grain, "bucket": bucket, "conversations": 1, "ended": 0}
+        for grain, bucket in (("day", date(2026, 11, 30)),
+                               ("week", date(2026, 11, 30)),
+                               ("month", date(2026, 11, 1)))
+    ])
+    trends = app.fetch_wa_agent_trends(date(1970, 1, 1), date(2027, 12, 1))
+    assert [r["bucket"] for r in trends["day"]] == ["2026-11-30", "2026-12-01"]
+    assert trends["day"][-1]["partial"] is True
+    assert trends["day"][0]["partial"] is False
+    assert [r["bucket"] for r in trends["month"]] == ["2026-11-01", "2026-12-01"]
+    assert trends["month"][0]["partial"] is True
 
 
 def test_autonomy_without_sent_drafts_has_no_unchanged_share(monkeypatch):
@@ -164,11 +196,11 @@ def test_build_payload_degrades_agent_data_when_views_are_missing(monkeypatch):
     _stub_other_fetches(monkeypatch)
     monkeypatch.setattr(app, "_query", _missing_view)
     payload = app.build_payload()
-    assert payload["wa_agent_weekly"] == []
     assert payload["wa_agent_autonomy"] == []
     for key, r in payload["ranges"].items():
         assert r["wa_agent"] == app._wa_agent_empty()
         assert r["wa_agent_outcomes"] == []
+        assert r["wa_agent_trends"] == {"day": [], "week": [], "month": []}
         if key == "all":
             assert r["wa_agent_prev"] is None
         else:
@@ -183,7 +215,7 @@ def test_build_payload_carries_agent_data_per_range(monkeypatch):
             return []
         if "GROUP BY outcome" in sql:
             return [{"outcome": "booked", "score": "success", "conversations": 3}]
-        if "GROUP BY week" in sql:
+        if "GROUP BY grain" in sql:
             return []
         return [dict(SUMMARY_ROW)]
 
@@ -193,6 +225,23 @@ def test_build_payload_carries_agent_data_per_range(monkeypatch):
     assert r["wa_agent"]["conversations"] == 40
     assert r["wa_agent_prev"]["conversations"] == 40
     assert r["wa_agent_outcomes"][0]["outcome"] == "booked"
+
+
+def test_payload_carries_revenue_and_whatsapp_bookings(monkeypatch):
+    _stub_other_fetches(monkeypatch)
+    monkeypatch.setattr(app, "_query", _missing_view)
+    revenue = {"all_time": {"average": 400}, "months": [{"month": "2026-11-01", "average": 200}]}
+    monkeypatch.setattr(app, "fetch_revenue_per_patient", lambda today: revenue)
+    monkeypatch.setattr(app, "fetch_booking_funnel", lambda *args: {"booked": 2, "booked_whatsapp": 5})
+    payload = app.build_payload()
+    assert payload["revenue_per_patient"] == revenue
+    for r in payload["ranges"].values():
+        assert r["funnel_paths"]["booked_native"] == 2
+        assert r["funnel_paths"]["booked_wa"] == 5
+    client = app.app.test_client()
+    body = client.get("/api/range?start=2026-11-01&end=2026-11-18",
+                      headers=_auth("founder", "founder-pw")).get_json()
+    assert body["funnel_paths"]["booked_wa"] == 5
 
 
 def _auth(user, pw):
@@ -210,6 +259,8 @@ def test_custom_range_carries_agent_data(monkeypatch):
     assert body["wa_agent"] == app._wa_agent_empty()
     assert body["wa_agent_prev"] == app._wa_agent_empty()
     assert body["wa_agent_outcomes"] == []
+    assert body["wa_agent_trends"] == {"day": [], "week": [], "month": []}
+    assert "funnel_paths" in body
 
 
 def test_agent_data_stays_founder_only(monkeypatch):

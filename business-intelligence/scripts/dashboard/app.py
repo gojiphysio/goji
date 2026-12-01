@@ -1597,8 +1597,8 @@ BOOKING_FUNNEL_STAGES = [
 def fetch_booking_funnel(start: date, end: date) -> dict:
     """Website /book funnel for [start, end]: distinct sessions reaching each
     stage, in order, from marts.booking_funnel_events (written by goji-booking).
-    WhatsApp-assistant bookings (session ids starting `wa-`) are left out: they
-    never visited /book, and the Agent tab counts them.
+    WhatsApp-assistant sessions stay out of website stages and conversion rates;
+    their confirmed count travels separately for the acquisition Sankey.
 
     Degrades to zeros if the table isn't deployed yet, like fetch_link_clicks —
     the Marketing tab must still render.
@@ -1606,7 +1606,7 @@ def fetch_booking_funnel(start: date, end: date) -> dict:
     labels = dict(BOOKING_FUNNEL_STAGES)
     order = [s for s, _ in BOOKING_FUNNEL_STAGES]
     empty = {"stages": [{"stage": s, "label": labels[s], "sessions": 0} for s in order],
-             "viewed": 0, "booked": 0, "conversion_pct": 0.0,
+             "viewed": 0, "booked": 0, "booked_whatsapp": 0, "conversion_pct": 0.0,
              "clinician_changed": 0,
              "stuck": {"availability_empty": 0, "availability_error": 0,
                        "validation_error": 0,
@@ -1619,18 +1619,24 @@ def fetch_booking_funnel(start: date, end: date) -> dict:
         # picked three dates, so the distinct-session count must be per stage.
         rows = _query(f"""
 SELECT stage, IF(stage = 'book_error', detail, NULL) AS detail,
+       STARTS_WITH(session_id, 'wa-') AS is_whatsapp,
        COUNT(DISTINCT session_id) AS sessions
 FROM `{PROJECT}.marts.booking_funnel_events`
-WHERE DATE(occurred_at) BETWEEN '{start}' AND '{end}' AND NOT STARTS_WITH(session_id, 'wa-')
-GROUP BY stage, detail
+WHERE DATE(occurred_at, 'Asia/Singapore') BETWEEN '{start}' AND '{end}'
+GROUP BY stage, detail, is_whatsapp
 """)
     except Exception as e:
         log.warning("booking_funnel_events unavailable (run deploy_all.sh?): %s", e)
         return empty
     counts: dict[str, int] = {}
+    booked_whatsapp = 0
     book_error_by_code: dict[str, int] = {}
     for r in rows:
         stage, n = r["stage"], _to_int(r["sessions"])
+        if r.get("is_whatsapp"):
+            if stage == "confirmed":
+                booked_whatsapp += n
+            continue
         counts[stage] = counts.get(stage, 0) + n
         if stage == "book_error":
             code = r.get("detail") or "error"
@@ -1641,6 +1647,7 @@ GROUP BY stage, detail
         "stages": [{"stage": s, "label": labels[s], "sessions": counts.get(s, 0)} for s in order],
         "viewed": viewed,
         "booked": booked,
+        "booked_whatsapp": booked_whatsapp,
         "conversion_pct": round(booked / viewed * 100.0, 1) if viewed else 0.0,
         # Behaviour note, not a stage: sessions that touched the clinician
         # picker (the default "First available" needs no interaction).
@@ -2237,9 +2244,9 @@ def _build_funnel_paths(link_clicks: dict, kpis: dict, lead_wins: dict,
         so they run Discovery → CTA directly. Retired Plato-booking slugs
         (`*-plato`) merge into "Native booking" — they redirect to the same
         /book form now, so there's a single trackable booking CTA.
-      - CTA → Booked: Native booking → Booked = confirmed bookings
-        (`booking_funnel`); WhatsApp → Booked = won WhatsApp leads (`lead_wins`,
-        the one channel→patient bridge).
+      - CTA → Booked: confirmed booking sessions, split into website and
+        WhatsApp assistant. Agent links completed on /book stay website bookings.
+        Legacy lead wins are first visits, not booking confirmations.
 
     `first_visits` (all-source new patients) rides along as a stat so the gap to
     tracked conversions stays visible. Degrades gracefully: any missing stream
@@ -2301,11 +2308,11 @@ def _build_funnel_paths(link_clicks: dict, kpis: dict, lead_wins: dict,
     wa_taps   = sum(wa.values())
     book_taps = sum(bk.values())  # native /book taps, incl. retired plato-slug clicks
 
-    # 3) CTA → Booked. Native booking's outcome is the real confirmed count from
-    # the on-site funnel; WhatsApp's is the won-lead bridge (clamped to taps).
+    # 3) CTA → Booked. Both come from server-confirmed booking sessions. No tap
+    # clamp: customers can message the clinic directly without a tracked click.
     booked_native = _to_int((booking_funnel or {}).get("booked", 0))
     add("Native booking", "Booked", booked_native)
-    booked_wa = min(wa_taps, _to_int((lead_wins or {}).get("whatsapp", 0)))
+    booked_wa = _to_int((booking_funnel or {}).get("booked_whatsapp", 0))
     add("WhatsApp", "Booked", booked_wa)
 
     return {
@@ -2331,7 +2338,6 @@ def _build_funnel_paths(link_clicks: dict, kpis: dict, lead_wins: dict,
 WA_CONVERSATIONS = f"{PROJECT}.marts.wa_agent_conversations"
 WA_INTENT_AUTONOMY = f"{PROJECT}.marts.wa_agent_intent_autonomy"
 WA_AUTONOMY_MAX_ROWS = 15
-WA_WEEKLY_WEEKS = 12
 # A conversation is dated by its start, in clinic time.
 _WA_IN_RANGE = "DATE(conversation_start, 'Asia/Singapore') BETWEEN '{start}' AND '{end}'"
 
@@ -2424,31 +2430,113 @@ ORDER BY conversations DESC
             for r in rows if _to_int(r.get("conversations")) > 0]
 
 
-def fetch_wa_agent_weekly(today: date) -> list[dict]:
-    """Pure-agent success rate per week (Monday start, clinic time) for the last
-    WA_WEEKLY_WEEKS weeks. A week with no ended conversation has rate None."""
-    since = today - timedelta(weeks=WA_WEEKLY_WEEKS)
+def fetch_wa_agent_trends(start: date, end: date) -> dict:
+    """Calendar buckets of conversation cohorts, with zero-activity gaps filled.
+
+    Outcomes belong to the date a conversation started, not the date it ended.
+    Failure and soft failure remain separate; rates exclude open conversations.
+    """
+    empty = {"day": [], "week": [], "month": []}
+    today = datetime.now(ZoneInfo("Asia/Singapore")).date()
+    end = min(end, today)
     try:
         rows = _query(f"""
-SELECT
-  DATE_TRUNC(DATE(conversation_start, 'Asia/Singapore'), WEEK(MONDAY)) AS week,
-  COUNT(*)                                             AS conversations,
-  COUNTIF(score IS NOT NULL AND score != 'open')       AS ended,
-  COUNTIF(score = 'success' AND handled_by = 'agent')  AS agent_success
-FROM `{WA_CONVERSATIONS}`
-WHERE DATE(conversation_start, 'Asia/Singapore') BETWEEN '{since}' AND '{today}'
-GROUP BY week
-ORDER BY week
+SELECT grain,
+  CASE grain
+    WHEN 'day' THEN DATE(conversation_start, 'Asia/Singapore')
+    WHEN 'week' THEN DATE_TRUNC(DATE(conversation_start, 'Asia/Singapore'), WEEK(MONDAY))
+    ELSE DATE_TRUNC(DATE(conversation_start, 'Asia/Singapore'), MONTH)
+  END AS bucket,
+  COUNT(*) AS conversations,
+  COUNTIF(score IS NOT NULL AND score != 'open') AS ended,
+  COUNTIF(score = 'open') AS open,
+  COUNTIF(score = 'success' AND handled_by = 'agent') AS agent_success,
+  COUNTIF(score = 'failure') AS failures,
+  COUNTIF(score = 'soft_failure') AS dropped,
+  COUNTIF(outcome = 'handover') AS handovers,
+  COUNTIF(outcome = 'rescued') AS rescued,
+  COUNTIF(booked) AS bookings
+FROM `{WA_CONVERSATIONS}`, UNNEST(['day', 'week', 'month']) AS grain
+WHERE {_WA_IN_RANGE.format(start=start, end=end)}
+GROUP BY grain, bucket
+ORDER BY grain, bucket
 """)
     except Exception as e:
-        log.warning("wa_agent_conversations unavailable (weekly): %s", e)
-        return []
-    return [{"week": str(r.get("week")),
-             "conversations": _to_int(r.get("conversations")),
-             "ended": _to_int(r.get("ended")),
-             "agent_success": _to_int(r.get("agent_success")),
-             "success_rate": _share_pct(r.get("agent_success"), r.get("ended"))}
-            for r in rows]
+        log.warning("wa_agent_conversations unavailable (trends): %s", e)
+        return empty
+    if not rows:
+        return empty
+    # All time begins at the first conversation, not at the preset's 1970 sentinel.
+    first_day = min(date.fromisoformat(str(r["bucket"])) for r in rows if r["grain"] == "day")
+    if start == date(1970, 1, 1):
+        start = first_day
+    fields = ("conversations", "ended", "open", "agent_success", "failures",
+              "dropped", "handovers", "rescued", "bookings")
+    out = {}
+    for grain in empty:
+        indexed = {str(r["bucket"]): r for r in rows if r["grain"] == grain}
+        bucket = (start - timedelta(days=start.weekday()) if grain == "week"
+                  else start.replace(day=1) if grain == "month" else start)
+        series = []
+        while bucket <= end:
+            next_bucket = ((bucket.replace(day=28) + timedelta(days=4)).replace(day=1)
+                           if grain == "month" else bucket + timedelta(days=7 if grain == "week" else 1))
+            raw = indexed.get(bucket.isoformat(), {})
+            point = {k: _to_int(raw.get(k)) for k in fields}
+            point.update(bucket=bucket.isoformat(),
+                         success_rate=_share_pct(point["agent_success"], point["ended"]),
+                         failure_rate=_share_pct(point["failures"], point["ended"]),
+                         partial=(bucket < start or next_bucket > end + timedelta(days=1)
+                                  or bucket <= today < next_bucket))
+            series.append(point)
+            bucket = next_bucket
+        out[grain] = series
+    return out
+
+
+def fetch_revenue_per_patient(today: date) -> dict:
+    """Recognised revenue per distinct served patient, lifetime and calendar month.
+
+    Both numerator and denominator exclude unlinked revenue. The lifetime
+    denominator is deduplicated across months, never a sum of monthly patients.
+    """
+    empty = {"all_time": {"revenue": 0.0, "patients": 0, "average": None}, "months": []}
+    try:
+        rows = _query(f"""
+SELECT DATE_TRUNC(delivery_date, MONTH) AS month,
+       SUM(recognised_revenue) AS revenue,
+       COUNT(DISTINCT patient_id) AS patients
+FROM `{PROJECT}.marts.fct_service_delivered`
+WHERE patient_id IS NOT NULL AND delivery_date <= '{today}'
+GROUP BY GROUPING SETS ((month), ())
+ORDER BY month
+""")
+    except Exception as e:
+        log.warning("revenue_per_patient unavailable: %s", e)
+        return empty
+    out = {"all_time": dict(empty["all_time"]), "months": []}
+    for r in rows:
+        patients = _to_int(r.get("patients"))
+        revenue = _to_float(r.get("revenue"))
+        point = {"revenue": round(revenue, 2), "patients": patients,
+                 "average": round(revenue / patients, 2) if patients else None}
+        if r.get("month") is None:
+            out["all_time"] = point
+        else:
+            point["month"] = str(r["month"])
+            point["partial"] = str(r["month"]) == today.replace(day=1).isoformat()
+            out["months"].append(point)
+    if out["months"]:
+        indexed = {r["month"]: r for r in out["months"]}
+        month = date.fromisoformat(out["months"][0]["month"])
+        out["months"] = []
+        while month <= today:
+            out["months"].append(indexed.get(month.isoformat(), {
+                "month": month.isoformat(), "revenue": 0.0, "patients": 0,
+                "average": None, "partial": month == today.replace(day=1),
+            }))
+            month = (month.replace(day=28) + timedelta(days=4)).replace(day=1)
+    return out
 
 
 def fetch_wa_agent_autonomy() -> list[dict]:
@@ -2526,8 +2614,8 @@ def build_payload() -> dict:
         f_mismatch_hist = ex.submit(fetch_mismatch_history)
         f_projection    = ex.submit(fetch_monthly_projection, today)
         f_upcoming      = ex.submit(fetch_upcoming_sessions, today)
-        f_wa_weekly     = ex.submit(fetch_wa_agent_weekly, today)
         f_wa_autonomy   = ex.submit(fetch_wa_agent_autonomy)
+        f_revenue_patient = ex.submit(fetch_revenue_per_patient, today)
 
         # Per-range fetches. Each fetch_* is independent so they all race.
         range_jobs: dict[str, dict] = {}
@@ -2555,10 +2643,10 @@ def build_payload() -> dict:
                 "web_channels":     ex.submit(fetch_web_channels, start, end),
                 "web_pages":        ex.submit(fetch_web_pages, start, end),
                 "referral_domains": ex.submit(fetch_referral_domains, start, end),
-                "lead_wins":        ex.submit(fetch_lead_wins, start, end),
                 "onsite_flow":      ex.submit(fetch_onsite_flow, start, end),
                 "wa_agent":          ex.submit(fetch_wa_agent_summary, start, end),
                 "wa_agent_outcomes": ex.submit(fetch_wa_agent_outcomes, start, end),
+                "wa_agent_trends": ex.submit(fetch_wa_agent_trends, start, end),
             }
             # Trend indicators compare each range against the immediately
             # preceding window of equal length (e.g. the 30 days before the
@@ -2638,8 +2726,9 @@ def build_payload() -> dict:
                 "wa_agent":          v["wa_agent"].result(),
                 "wa_agent_prev":     v["wa_agent_prev"].result() if v["wa_agent_prev"] else None,
                 "wa_agent_outcomes": v["wa_agent_outcomes"].result(),
+                "wa_agent_trends": v["wa_agent_trends"].result(),
                 "funnel_paths":     _build_funnel_paths(v["link_clicks"].result(), v["kpis"].result(),
-                                                        v["lead_wins"].result(),
+                                                        {},
                                                         v["web_channels"].result(),
                                                         v["booking_funnel"].result(),
                                                         v["referral_domains"].result()),
@@ -2659,8 +2748,8 @@ def build_payload() -> dict:
             "mismatch_history":  f_mismatch_hist.result(),
             "projection":        f_projection.result(),
             "upcoming_sessions": f_upcoming.result(),
-            "wa_agent_weekly":   f_wa_weekly.result(),
             "wa_agent_autonomy": f_wa_autonomy.result(),
+            "revenue_per_patient": f_revenue_patient.result(),
         }
 
 
@@ -3865,6 +3954,10 @@ def api_range() -> Response:
         f_wa        = ex.submit(fetch_wa_agent_summary,  start,      end)
         f_wa_prev   = ex.submit(fetch_wa_agent_summary,  prev_start, prev_end)
         f_wa_out    = ex.submit(fetch_wa_agent_outcomes, start,      end)
+        f_wa_trends = ex.submit(fetch_wa_agent_trends, start, end)
+        f_bf        = ex.submit(fetch_booking_funnel, start, end)
+        f_channels  = ex.submit(fetch_web_channels, start, end)
+        f_domains   = ex.submit(fetch_referral_domains, start, end)
 
     result = {
         "label":            "Custom",
@@ -3887,6 +3980,10 @@ def api_range() -> Response:
         "wa_agent":          f_wa.result(),
         "wa_agent_prev":     f_wa_prev.result(),
         "wa_agent_outcomes": f_wa_out.result(),
+        "wa_agent_trends": f_wa_trends.result(),
+        "booking_funnel": f_bf.result(),
+        "funnel_paths": _build_funnel_paths(f_lc.result(), f_kpis.result(), {},
+                                            f_channels.result(), f_bf.result(), f_domains.result()),
     }
     return Response(json.dumps(result), mimetype="application/json")
 
