@@ -776,12 +776,12 @@ const schema = {
   .shop-feature__incl li::marker { color: var(--color-primary); }
   .shop-feature__note { color: var(--text-muted); line-height: var(--lh-body); margin: 0 0 var(--space-2); }
   .shop-feature__incl + .shop-feature__note { margin-top: var(--space-4); }
-  /* Three tiers: the care panel leads, the gift box list follows, the partner
-     perks and packaging note sit quietest, in small type. */
+  /* Three tiers: the care panel leads, then the gift box list and partner
+     perks at body size; the packaging note sits quietest, in small type. */
   .shop-feature__incl ul { line-height: 1.5; }
   .shop-feature__perks { margin-top: var(--space-3); }
-  .shop-feature__perks h3 { font-size: var(--fs-small); margin-bottom: var(--space-1); }
-  .shop-feature__perks p, .shop-feature__note { font-size: var(--fs-small); }
+  .shop-feature__perks h3 { margin-bottom: var(--space-1); }
+  .shop-feature__note { font-size: var(--fs-small); }
   .shop-feature__perks + .shop-feature__note { margin-top: var(--space-2); }
   .shop-feature .shop-prod__buy { margin-top: var(--space-5); }
 

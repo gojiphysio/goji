@@ -333,7 +333,8 @@ of `npm run build`. Config in `pagefind.yml`; Cloudflare Pages needs no change.
   Box" until 2026-11-30; the `gift-box-postpartum` key and `#postpartum-gift-box`
   anchor keep the old name so links and Stripe ids hold.) Three tiers: the
   "Postpartum Care by Goji" panel (teleconsult, printed guide), then the gift
-  box list, then partner perks in small type. Never give the teleconsult or
+  box list, then partner perks ("A little more love", body size like the list
+  since 2026-12-01; only the packaging note stays small). Never give the teleconsult or
   guide a price of their own; "via Google Meet" lives only in the teleconsult
   instructions.
 - **Pack savings are computed, never typed.** Give a session option `sessions`
