@@ -78,3 +78,13 @@ machinery, but it publishes. Rules for any job like it: ship with a dry run
 that needs no write credential, go live only on a repo var, keep an
 append-only ledger checked before each write, and ledger each write as soon
 as it succeeds (not buffered to the end), so a re-run can't publish twice.
+
+## Payboy leave and capacity
+- Read-only web exports use a restricted report template and explicit clinician
+  mapping. Keep cookies/XLSX/full employee profiles in memory; retain only
+  allowlisted availability fields, never salaries, identifiers or leave reasons.
+- Export snapshots include an atomic manifest, even with zero leaves; select the
+  latest whole run so cancellations disappear. Validate report period and headers.
+- Charged leave days differ from calendar absence spans (a half-day can charge
+  zero). Payroll patterns are **not verified clinical rosters**; never use them
+  as an actual utilisation denominator without reconciliation. See `payboy/README.md`.
