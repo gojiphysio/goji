@@ -477,9 +477,9 @@ Go-live status (2026-11-30):
 - [x] Live catalogue synced (`../shop/stripe_catalog.py --apply`, live key):
   17 products/prices/links; `shop_links.live.json` updated. The old Private
   Pilates links at the intro prices were deactivated.
-- [ ] `gift-box-postpartum` in live Stripe: price confirmed at $199 and
+- [x] `gift-box-postpartum` in live Stripe: price confirmed at $199 and
   `inferred` dropped from `catalog.json` (2026-12-01); **re-run the live sync**
-  (`../shop/stripe_catalog.py --apply`, live key) to create it. Until then the
+  (`../shop/stripe_catalog.py --apply`, live key) to create it; done 2026-12-01. Before that the
   gift box fails at checkout with "unknown item". The cart picks it up within
   5 minutes (`PRICE_CACHE_S`); no redeploy needed.
 - [x] Live webhook `we_1UhMQH...` to `https://booking.gojiphysio.com/api/stripe/webhook`
