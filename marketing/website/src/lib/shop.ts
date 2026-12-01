@@ -173,7 +173,7 @@ export const SEASONAL: ShopFeature | undefined = {
     title: "Postpartum Care by Goji",
     items: [
       { icon: "tabler:video", text: "15-minute 1:1 Women's Health Physiotherapy Teleconsult" },
-      { icon: "tabler:book-2", text: "The Goji Guide to Postpartum Recovery & Diastasis Recti (our exclusive printed resource)" },
+      { icon: "tabler:book-2", text: "Goji's Postpartum & Diastasis Recti Guide (Printed)" },
     ],
     how: {
       title: "How the teleconsult works",
