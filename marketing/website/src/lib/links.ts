@@ -32,7 +32,13 @@ export type CtaSlug =
   | "web-pay-cpsc-2to1-1" | "web-pay-cpsc-2to1-5" | "web-pay-cpsc-2to1-10"
   | "web-pay-gift-voucher"
   | "web-pay-socks-girl-grip" | "web-pay-socks-girl-nongrip"
-  | "web-pay-socks-gang-grip" | "web-pay-socks-gang-nongrip";
+  | "web-pay-socks-gang-grip" | "web-pay-socks-gang-nongrip"
+  // Goji Mama gift box (/mama): teleconsult CTA → Plato booking, the Goji
+  // first-appointment perk → WhatsApp, and one per partner brand's store.
+  // Campaign slugs: drop them (and their LINK_SLUGS entries) when the gift retires.
+  | "web-mama-plato" | "web-mama-wa"
+  | "web-mama-kydra" | "web-mama-cheak" | "web-mama-kex" | "web-mama-needy"
+  | "web-mama-roots2" | "web-mama-mitera";
 
 /** Resolve a slug to its tracked redirect URL. */
 export function cta(slug: CtaSlug): string {

@@ -76,8 +76,24 @@ so a token change reflows everything (styleguide is the QA surface).
   `bio-wa` / `bio-book`, used only on `/links` (the Instagram link-in-bio page that
   replaced bio.site; the dashboard shows these as "Link in bio"), and the
   `web-pay-<item>` shop slugs (kind `pay`, → that item's Stripe Payment Link in
-  `SHOP_PAY_URLS`, falling back to `/shop/`). A new CTA needs its slug added
-  there first.
+  `SHOP_PAY_URLS`, falling back to `/shop/`), and the Goji Mama gift slugs
+  (kind `url`, a fixed target on the entry): `qr-mama` (the printed gift
+  card's QR → `/mama/`), `web-mama-plato` (the teleconsult → its Plato booking
+  page), and one `web-mama-<brand>` per partner store (plus `web-mama-wa`, a
+  WhatsApp slug), so partner click-throughs are countable. Outbound links to a
+  partner go through a slug too. A new CTA needs its slug added there first.
+- **`/mama/` is password-gated server-side** by a Cloudflare Pages Function
+  (`functions/mama/_middleware.js`): no cookie → it serves the `/gift-code/`
+  form in place of the page; the right code sets an HttpOnly cookie (a hash,
+  never the code) scoped to `/mama`. Gated responses are `no-store` so the edge
+  never caches the unlocked page. **This repo is public, so the secrets live in
+  Cloudflare, never in git:** Pages secret `MAMA_CODE` (the card password;
+  unset = nothing unlocks) and `MAMA_CODES` (partner promo codes as JSON by
+  key, filled into `__MAMA_CODE_<key>__` placeholders at request time). The
+  gift's Plato URL is the GitHub secret `MAMA_PLATO_URL`, passed to goji-links.
+  `astro dev` doesn't run Functions, so `/mama/` is open locally with
+  placeholders showing; `tests/mama-gate.test.mjs` covers the gate
+  (`node --test tests/*.test.mjs`, also run in site CI).
 - **The shop catalogue lives in two places - keep them in sync.**
   `src/lib/shop.ts` (what /shop shows) and
   `business-intelligence/scripts/shop/catalog.json` (what `stripe_catalog.py`

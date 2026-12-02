@@ -95,6 +95,8 @@ export default defineConfig({
         !page.includes("/styleguide") &&
         !page.includes("/search") &&
         !page.includes("/links") &&
+        !page.includes("/mama/") &&
+        !page.includes("/gift-code/") &&
         !page.includes("/shop/thanks") &&
         // Old policy URLs are forwarding pages to /policies/ (PolicyRedirect).
         !["/privacy/", "/terms/", "/shop/policies/"].some((p) => page.endsWith(p)) &&

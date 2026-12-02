@@ -1,0 +1,520 @@
+---
+/**
+ * /mama — landing page for the Goji Mama Postpartum Recovery Gift.
+ *
+ * The printed gift card's QR goes to go.gojiphysio.com/qr-mama, which logs the
+ * scan and redirects here. From here the recipient:
+ *   1. books the free 15-min women's health teleconsult on Plato via the tracked
+ *      `web-mama-plato` go-link (a Plato page exclusive to this gift, so no code is
+ *      needed at booking), and
+ *   2. sees the exclusive privileges from Goji and brand partners.
+ *
+ * Gift-only page: `bare` (no site header/footer, like /links), noindex and out
+ * of search/sitemap, since it shows codes meant for recipients only.
+ *
+ * Password gate: functions/mama/_middleware.js (a Cloudflare Pages Function)
+ * withholds this page until the visitor enters the card's code (Cloudflare
+ * secret MAMA_CODE). This repo is public: never write the password, a partner
+ * promo code or the gift's Plato URL into it.
+ *
+ * Privileges: edit the `privileges` list below. Partner offers are the partner's own terms - keep
+ * wording factual (what you get, how to claim, until when). No outcome claims
+ * (marketing/strategy/03-compliance-guardrails.md).
+ */
+import { Icon } from "astro-icon/components";
+import BaseLayout from "../layouts/BaseLayout.astro";
+import LogoLockup from "../components/LogoLockup.astro";
+import Button from "../components/Button.astro";
+import Bloom from "../components/watercolor/Bloom.astro";
+import { SITE } from "../lib/site.ts";
+import { cta, type CtaSlug } from "../lib/links.ts";
+
+type Privilege = {
+  brand: string;
+  offer: string;
+  /** Key of this partner's promo code in the Cloudflare Pages secret
+   *  MAMA_CODES. The page ships only a `__MAMA_CODE_<key>__` placeholder (this
+   *  repo is public); functions/mama/_middleware.js fills in the real code for
+   *  unlocked visitors. */
+  code?: string;
+  terms?: string;
+  until?: string;
+  /** Tracked go-link (a `web-mama-*` slug), so we can tell each partner how
+   *  many Goji Mamas clicked through. */
+  slug: CtaSlug;
+  linkLabel: string;
+  /** Square photo in public/photos/mama/ (480px WebP, from the brand's own
+   *  store, used with the partner's agreement). */
+  img: string;
+  alt: string;
+};
+
+// Partner offers as agreed with each brand (Dec 2026). Expiry is "TBC" for all
+// but cheak: add `until` when a partner confirms one, and remove an entry when
+// its offer ends.
+const privileges: Privilege[] = [
+  {
+    brand: "Goji Physiotherapy",
+    offer: "20% off your first appointment",
+    terms: "Single sessions only, not packages. Tell us you're a Goji Mama when you book.",
+    slug: "web-mama-wa",
+    linkLabel: "Book on WhatsApp",
+    img: "goji",
+    alt: "A Goji physiotherapist guiding a mother through a postpartum exercise on a mat",
+  },
+  {
+    brand: "KYDRA",
+    offer: "20% off",
+    code: "kydra",
+    slug: "web-mama-kydra",
+    linkLabel: "Shop KYDRA",
+    img: "kydra",
+    alt: "A woman in a cream KYDRA tee and teal shorts",
+  },
+  {
+    brand: "cheak",
+    offer: "15% off",
+    code: "cheak",
+    until: "31 Dec 2027",
+    terms: "Full-priced items only. Cannot be combined with other discounts. One redemption per customer.",
+    slug: "web-mama-cheak",
+    linkLabel: "Shop cheak",
+    img: "cheak",
+    alt: "A grey cheak crew sock with a teddy bear patch",
+  },
+  {
+    brand: "Kex Society",
+    offer: "10% off",
+    code: "kex",
+    slug: "web-mama-kex",
+    linkLabel: "Shop Kex Society",
+    img: "kex-society",
+    alt: "A Kex Society gift box of six jars of crispy cookies",
+  },
+  {
+    brand: "The Needy Socks",
+    offer: "15% off",
+    code: "needy",
+    slug: "web-mama-needy",
+    linkLabel: "Shop The Needy Socks",
+    img: "needy-socks",
+    alt: "Red The Needy Socks gift boxes printed with Good things come in pairs",
+  },
+  {
+    brand: "roots²",
+    offer: "15% off",
+    code: "roots2",
+    slug: "web-mama-roots2",
+    linkLabel: "Shop roots²",
+    img: "roots2",
+    alt: "A bottle of roots² postpartum blend capsules resting on a stone",
+  },
+  {
+    brand: "Mitera",
+    offer: "S$15 off orders",
+    code: "mitera",
+    slug: "web-mama-mitera",
+    linkLabel: "Shop Mitera",
+    img: "mitera",
+    alt: "A child's brown Mitera Mary Jane shoe with a pink scalloped trim on grass",
+  },
+];
+
+const steps = [
+  { title: "Tap the button below", body: "It opens a booking page set up just for this gift, so there's no code to enter." },
+  { title: "Pick a time that suits you", body: "Your teleconsult is 15 minutes over Google Meet, from home." },
+];
+
+const reading = [
+  { label: "Your return to movement after birth", note: "How getting back to exercise after birth can unfold", href: "/pathways/postpartum/" },
+  { label: "Diastasis recti", note: "What it is and how physio can help", href: "/conditions/diastasis-recti/" },
+  { label: "Postpartum physiotherapy", note: "In clinic at Lentor, or at home", href: "/services/postpartum-physiotherapy/" },
+];
+---
+
+<BaseLayout
+  title="The Goji Mama Postpartum Recovery Gift | Goji Physiotherapy"
+  description="Book your 15-minute women's health physiotherapy teleconsult and unlock your Goji Mama privileges."
+  bare
+  noindex
+  searchable={false}
+>
+  <div class="mama">
+    <header class="mama__head">
+      <a href="/" class="mama__logo" aria-label="Goji home">
+        <LogoLockup variant="main" height={34} />
+      </a>
+      <div class="mama__bloomwrap">
+        <Bloom preset="ripen" seed={5} speed={2.4} class="mama__bloom" />
+      </div>
+      <h1>The Goji Mama Postpartum Recovery Gift</h1>
+      <p class="mama__lead">
+        Congratulations, mama. Your gift includes a one-to-one teleconsult with one
+        of our women's health physiotherapists, plus a few privileges from us and our
+        brand partners. Here's how to use them.
+      </p>
+    </header>
+
+    <section class="mama__card" aria-labelledby="mama-consult">
+      <p class="mama__num">01</p>
+      <h2 id="mama-consult">Book your 15-minute teleconsult</h2>
+      <p>
+        A one-to-one video call with a women's health physiotherapist. Check in on
+        your recovery, ask about any concerns, or get guidance on returning to
+        movement.
+      </p>
+      <p class="mama__small">
+        The teleconsult gives initial postpartum guidance and does not replace a
+        full physiotherapy assessment.
+      </p>
+
+      <ol class="mama__steps">
+        {steps.map((s) => (
+          <li>
+            <strong>{s.title}</strong>
+            <span>{s.body}</span>
+          </li>
+        ))}
+      </ol>
+
+      <div class="mama__ctas">
+        <Button slug="web-mama-plato" variant="primary" size="lg" berry>Book my teleconsult</Button>
+        <Button slug="web-wa" variant="secondary">Questions? Message us on WhatsApp</Button>
+      </div>
+    </section>
+
+    <section class="mama__card" aria-labelledby="mama-privileges">
+      <p class="mama__num">02</p>
+      <h2 id="mama-privileges">Your exclusive privileges</h2>
+      <p>Offers from Goji and our brand partners, for Goji Mamas.</p>
+      <ul class="mama__perks">
+        {privileges.map((p) => (
+          <li class="mama__perk">
+            <img class="mama__perkimg" src={`/photos/mama/${p.img}.webp`} width="480" height="480" alt={p.alt} loading="lazy" decoding="async" />
+            <div class="mama__perkbody">
+              <span class="mama__perkbrand">{p.brand}</span>
+              <strong class="mama__perkoffer">{p.offer}</strong>
+              {p.code && (
+                <span class="mama__perkcode">
+                  Code <span class="mama__perkcodevalue">{`__MAMA_CODE_${p.code}__`}</span>
+                  <button type="button" class="mama__copy mama__copy--sm" data-copy={`__MAMA_CODE_${p.code}__`} aria-label={`Copy ${p.brand} code`}>
+                    <Icon name="tabler:copy" /> <span data-copy-label>Copy</span>
+                  </button>
+                </span>
+              )}
+              {p.until && <span class="mama__perkmeta">Valid until {p.until}</span>}
+              {p.terms && <span class="mama__perkmeta">{p.terms}</span>}
+              <a class="mama__perklink" href={cta(p.slug)} target="_blank" rel="noopener">
+                {p.linkLabel} <Icon name="tabler:arrow-up-right" />
+              </a>
+            </div>
+          </li>
+        ))}
+      </ul>
+      <p class="mama__small mama__fine">
+        Partner offers are run by each brand on its own website, under its own
+        terms. Codes are entered at the brand's checkout.
+      </p>
+    </section>
+
+    <section class="mama__section" aria-labelledby="mama-read">
+      <h2 id="mama-read">While you're here</h2>
+      <ul class="mama__rows">
+        {reading.map((r) => (
+          <li>
+            <a class="mama__row" href={r.href}>
+              <span class="mama__rowtext"><strong>{r.label}</strong><span>{r.note}</span></span>
+              <Icon name="tabler:chevron-right" class="mama__chev" />
+            </a>
+          </li>
+        ))}
+      </ul>
+    </section>
+
+    <footer class="mama__foot">
+      <p>{SITE.fullName}</p>
+      <p>{SITE.address.line1}, {SITE.address.line2}</p>
+      <p>{SITE.phone} · <a href={`mailto:${SITE.email}`}>{SITE.email}</a></p>
+    </footer>
+  </div>
+</BaseLayout>
+
+<script>
+  // Copy the redemption code. Progressive enhancement: the code is plain text
+  // on the page, so it still works where the Clipboard API is unavailable.
+  document.querySelectorAll<HTMLButtonElement>("[data-copy]").forEach((btn) => {
+    const label = btn.querySelector<HTMLElement>("[data-copy-label]");
+    btn.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(btn.dataset.copy ?? "");
+        if (label) label.textContent = "Copied";
+        setTimeout(() => label && (label.textContent = "Copy"), 2000);
+      } catch {
+        /* clipboard blocked: the code is visible to copy by hand */
+      }
+    });
+  });
+</script>
+
+<style>
+  .mama {
+    max-width: 32rem;
+    margin: 0 auto;
+    padding: var(--space-5) var(--space-4) var(--space-7);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-5);
+  }
+
+  .mama__head {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+  }
+  .mama__logo {
+    display: inline-flex;
+  }
+  .mama__bloomwrap {
+    width: 9rem;
+    aspect-ratio: 1;
+    margin: var(--space-3) 0 var(--space-2);
+  }
+  .mama__bloomwrap :global(.mama__bloom) {
+    width: 100%;
+    height: 100%;
+  }
+  .mama__head h1 {
+    font-family: var(--font-display);
+    font-size: var(--fs-h1);
+    line-height: var(--lh-tight);
+    letter-spacing: var(--tracking-display);
+    margin: var(--space-2) 0 var(--space-3);
+  }
+  .mama__lead {
+    color: var(--text-muted);
+    margin: 0;
+  }
+
+  /* Content panels: raised paper, not the white "interactive" recipe. */
+  .mama__card {
+    background: var(--bg-raised);
+    border: 1px solid var(--rule);
+    border-top: 3px solid var(--berry);
+    border-radius: var(--radius-md);
+    padding: var(--space-5) var(--space-4);
+  }
+  .mama__card h2 {
+    font-family: var(--font-display);
+    font-size: var(--fs-h3);
+    line-height: var(--lh-snug);
+    margin: 0 0 var(--space-2);
+  }
+  .mama__card > p {
+    margin: 0 0 var(--space-4);
+  }
+  .mama__card > p.mama__small {
+    font-size: var(--fs-small);
+    color: var(--text-muted);
+  }
+  .mama__num {
+    font-size: var(--fs-eyebrow);
+    letter-spacing: var(--tracking-label);
+    font-weight: var(--weight-semibold);
+    color: var(--text-accent);
+    margin: 0 0 var(--space-1);
+  }
+
+  .mama__copy {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35em;
+    font: inherit;
+    font-size: var(--fs-small);
+    font-weight: var(--weight-semibold);
+    color: var(--text-default);
+    background: var(--bg-content);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-pill);
+    padding: 0.35em 0.9em;
+    cursor: pointer;
+    box-shadow: var(--shadow-sm);
+  }
+  .mama__copy:hover {
+    border-color: var(--color-border-strong);
+  }
+  .mama__copy :global(svg) {
+    width: 1em;
+    height: 1em;
+  }
+
+  .mama__steps {
+    list-style: none;
+    counter-reset: step;
+    padding: 0;
+    margin: 0 0 var(--space-5);
+    display: grid;
+    gap: var(--space-3);
+  }
+  .mama__steps li {
+    counter-increment: step;
+    display: grid;
+    grid-template-columns: 1.75rem 1fr;
+    column-gap: var(--space-3);
+  }
+  .mama__steps li::before {
+    content: counter(step);
+    grid-row: span 2;
+    width: 1.75rem;
+    height: 1.75rem;
+    border-radius: 50%;
+    background: var(--berry);
+    color: var(--cta-text);
+    font-size: var(--fs-small);
+    font-weight: var(--weight-bold);
+    display: grid;
+    place-items: center;
+  }
+  .mama__steps span {
+    color: var(--text-muted);
+    font-size: var(--fs-small);
+  }
+
+  .mama__ctas {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+  }
+  .mama__ctas :global(.btn) {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .mama__perks {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    display: grid;
+    gap: var(--space-3);
+  }
+  .mama__perk {
+    display: grid;
+    grid-template-columns: 5.5rem 1fr;
+    gap: var(--space-4);
+    align-items: start;
+    padding: var(--space-4) 0 0;
+    border-top: 1px solid var(--rule);
+  }
+  .mama__perkimg {
+    width: 100%;
+    aspect-ratio: 1;
+    object-fit: cover;
+    border-radius: var(--radius-sm);
+    display: block;
+  }
+  .mama__perkbody {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-1);
+    min-width: 0;
+  }
+  .mama__perkbrand {
+    font-size: var(--fs-eyebrow);
+    letter-spacing: var(--tracking-label);
+    text-transform: uppercase;
+    font-weight: var(--weight-semibold);
+    color: var(--text-accent);
+  }
+  .mama__perkoffer {
+    font-size: 1.05rem;
+  }
+  .mama__perkcode {
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    font-size: var(--fs-small);
+    color: var(--text-muted);
+  }
+  .mama__perkcodevalue {
+    font-weight: var(--weight-bold);
+    letter-spacing: 0.05em;
+    color: var(--text-default);
+    padding: 0.1em 0.5em;
+    border: 1px dashed var(--color-border-strong);
+    border-radius: 6px;
+  }
+  .mama__perkmeta {
+    font-size: var(--fs-small);
+    color: var(--text-muted);
+  }
+  .mama__copy--sm {
+    padding: 0.2em 0.7em;
+    font-size: var(--fs-caption);
+  }
+  .mama__card > p.mama__fine {
+    margin: var(--space-4) 0 0;
+  }
+  .mama__perklink {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25em;
+    font-weight: var(--weight-semibold);
+    color: var(--berry);
+    text-decoration: none;
+    margin-top: var(--space-1);
+  }
+  .mama__perklink :global(svg) {
+    width: 1em;
+    height: 1em;
+  }
+
+  .mama__section h2 {
+    font-family: var(--font-body);
+    font-size: 1.1rem;
+    margin: 0 0 var(--space-3);
+  }
+  .mama__rows {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    display: grid;
+    gap: var(--space-2);
+  }
+  .mama__row {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    padding: var(--space-3) var(--space-4);
+    background: var(--bg-content);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-sm);
+    color: inherit;
+    text-decoration: none;
+  }
+  .mama__rowtext {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+  }
+  .mama__rowtext span {
+    font-size: var(--fs-small);
+    color: var(--text-muted);
+  }
+  .mama__row :global(.mama__chev) {
+    width: 1.1em;
+    height: 1.1em;
+    color: var(--berry);
+  }
+
+  .mama__foot {
+    text-align: center;
+    color: var(--text-muted);
+    font-size: 0.85rem;
+  }
+  .mama__foot p {
+    margin: 0 0 var(--space-2);
+  }
+</style>
