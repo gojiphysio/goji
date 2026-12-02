@@ -136,7 +136,9 @@ select:focus {
   border-radius: 4px;
 }
 
-::selection { background: var(--blush); color: var(--color-ink); }
+/* Clay, not blush: blush is also a section background (shop feature, help
+   panels) and barely differs from linen, so a blush highlight vanished. */
+::selection { background: var(--clay); color: var(--color-ink); }
 
 /* Visually-hidden but screen-reader-available (used by the skip link). */
 .visually-hidden {
