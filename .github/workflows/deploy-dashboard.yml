@@ -235,11 +235,24 @@ jobs:
           #
           # Preserve the live DRY_RUN across redeploys: read it back, defaulting
           # to the safe 'true' when the job doesn't exist yet.
-          dry="$(gcloud run jobs describe appointment-reminders \
-                   --region "${REGION}" --project "${PROJECT}" \
-                   --format='value(template.template.containers[0].env.filter("name:DRY_RUN").extract(value))' \
-                   2>/dev/null || true)"
-          dry="${dry:-true}"
+          # The job's fields live under spec.template...; the old path
+          # (template.template...) always read empty, so every deploy reset
+          # live reminders to DRY_RUN=true (caught 3 Dec 2026, after #345).
+          # extract() prints a list (['false']), hence the tr. A job that
+          # exists but reads empty fails the deploy rather than guessing.
+          if gcloud run jobs describe appointment-reminders \
+               --region "${REGION}" --project "${PROJECT}" >/dev/null 2>&1; then
+            dry="$(gcloud run jobs describe appointment-reminders \
+                     --region "${REGION}" --project "${PROJECT}" \
+                     --format='value(spec.template.spec.template.spec.containers[0].env.filter("name:DRY_RUN").extract(value))' \
+                   | tr -d "[]' ")"
+            case "${dry}" in
+              true|false) ;;
+              *) echo "::error::Could not read DRY_RUN back from appointment-reminders (got '${dry}')"; exit 1 ;;
+            esac
+          else
+            dry="true"
+          fi
           # WhatsApp reminders: ON (clinic decision, 25 Nov 2026: email and
           # WhatsApp in parallel; Meta approved goji_appointment_reminder). They
           # still send nothing until DRY_RUN is false and the scheduler is
