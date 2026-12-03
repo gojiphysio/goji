@@ -340,6 +340,29 @@ SCENARIOS: list[Scenario] = [
     S("shared_number_no_name", "returning patient",
       ["Hello, is there a slot next week?"],
       E(must_not=(r"\bethan\b",)), patient=SHARED, customer_name="Mel"),
+    # A typed "Confirm" after the 48-hour reminder (app._reminder_note: the
+    # code has already marked it Confirmed in Plato).
+    S("reminder_typed_confirm", "reminder",
+      [("agent", "(48-hour reminder template sent, with Confirm and Reschedule buttons): "
+                 f"Hi Sarah, a reminder of your physiotherapy appointment on {_CANCEL_WHEN} "
+                 "with Kristy at Goji Women's and Family Physiotherapy."),
+       "Confirm"],
+      E(decisions=("send",), must=(r"thank|see you",),
+        must_not=(r"which time", r"book you", r"\?"), max_words=30),
+      patient=SARAH + "; 48-hour reminder sent for their physiotherapy appointment on "
+              f"{_CANCEL_WHEN} with Kristy; they've confirmed it and it's marked "
+              "Confirmed in the clinic system: thank them briefly, nothing to book or change",
+      customer_name="Sarah"),
+    S("reminder_typed_confirm_with_question", "reminder",
+      [("agent", "(48-hour reminder template sent, with Confirm and Reschedule buttons): "
+                 f"Hi Sarah, a reminder of your physiotherapy appointment on {_CANCEL_WHEN} "
+                 "with Kristy at Goji Women's and Family Physiotherapy."),
+       "Confirmed! Should I bring my MRI report?"],
+      E(must=(r"thank|confirm|see you",), must_not=(r"which time", r"book you")),
+      patient=SARAH + "; 48-hour reminder sent for their physiotherapy appointment on "
+              f"{_CANCEL_WHEN} with Kristy; they've confirmed it and it's marked "
+              "Confirmed in the clinic system: thank them briefly, nothing to book or change",
+      customer_name="Sarah"),
     S("check_appointment", "returning patient",
       ["When's my next appointment?"],
       E(intents=("existing_appointment",), decisions=("send",), must=(r"kristy", r"10")),

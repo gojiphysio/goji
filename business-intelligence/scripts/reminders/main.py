@@ -550,8 +550,13 @@ def main() -> int:
             confirm_links=[(t, mailer.confirm_url(aid)) for t, aid in g.get("confirm", [])],
             confirmed=g.get("confirmed", False), form_url=g.get("form_url"))
 
+    def send_whatsapp(to: str, params: list[str], ref: str, **kw) -> str:
+        wamid = wa.send_template(to, params, ref, **kw)
+        wa.tell_agent(to, params, ref, wamid, day)  # the reminder goes into the chat
+        return wamid
+
     out = dispatch(rows, day, dry_run=dry_run, wa_enabled=wa_on,
-                   send_whatsapp=wa.send_template, send_email=send_email,
+                   send_whatsapp=send_whatsapp, send_email=send_email,
                    test_mode=test_mode)
 
     try:

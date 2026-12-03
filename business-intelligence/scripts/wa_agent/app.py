@@ -19,6 +19,7 @@ goji-wa-agent: the WhatsApp assistant's webhook service (Cloud Run).
   POST /admin/autonomy/<intent>/promote  put a demoted intent back on auto
   GET  /feedback                       one-tap rating from a staff email (signed)
   POST /internal/booking-confirmed     goji-booking: a booking was made (token)
+  POST /internal/reminder-sent         scripts/reminders: a 48h reminder went out (token)
   POST /internal/morning-summary       daily email + staff one-liner (admin token)
   GET  /healthcheck
 
@@ -66,7 +67,9 @@ from .policy import (AGENT, DRAFT, ESCALATE, HUMAN, LATE_CHANGE_H, OFF_TOPIC, PA
                      add_booking_link, decide, drop_repeat_page_links, gate,
                      human_replied_since,
                      is_acknowledgement, is_positive_reaction, mask_customer_emails,
-                     may_thank_confirm, media_ping_due, on_human_message,
+                     is_typed_confirm, may_thank_confirm, media_ping_due,
+                     note_reminder, on_human_message, open_reminders,
+                     resume_for_reminder,
                      reply_problems, set_mode, unanswered_message)
 from .state import ChatLocks, append_history, make_store, mark_seen, note_outcome, parse_code
 from .whatsapp import (Echo, HistoryChunk, Inbound, Status, WhatsAppClient, parse_webhook,
@@ -918,6 +921,19 @@ def _booked_note(state) -> str:
             f"{' (test dry run)' if b.get('dry_run') else ''}; don't offer times for it again")
 
 
+def _reminder_note(state, now: float) -> str:
+    """The 48-hour reminders a reply may be about, and whether the customer
+    confirmed (a Confirm tap or a typed "confirm": already marked in Plato)."""
+    notes = []
+    for r in open_reminders(state, now):
+        what = (f"48-hour reminder sent for their {r.get('service') or 'upcoming'} "
+                f"appointment on {r.get('when')} with {r.get('with') or 'the team'}")
+        notes.append(what + ("; they've confirmed it and it's marked Confirmed in the "
+                             "clinic system: thank them briefly, nothing to book or change"
+                             if r.get("confirmed_at") else "; not confirmed yet"))
+    return "; ".join(notes)
+
+
 def _late_change_note(changes: list[dict], tagged: bool = False) -> str:
     """Earlier late changes from this number (tracked since go-live) or the
     Plato tag, so the agent only offers the first-time fee waiver once."""
@@ -1059,6 +1075,7 @@ def _customer_reaction(ev: Inbound) -> None:
 
 
 CONFIRM_THANKS = "Thanks for confirming! See you then 😊"
+CONFIRM_PAYLOAD = "reminder_confirm:"
 # A second tap this soon after the thank-you gets nothing more.
 CONFIRM_THANKS_REPEAT_S = 6 * 3600
 
@@ -1080,6 +1097,10 @@ def _reminder_confirm(st, client, ev: Inbound, now: float, rollout: dict) -> Non
         thanked_recently = (last_agent.get("text") == CONFIRM_THANKS
                             and now - (last_agent.get("ts") or 0) < CONFIRM_THANKS_REPEAT_S)
         append_history(state, "customer", "Confirm", ev.ts, ev.msg_id)
+        aid = ev.payload[len(CONFIRM_PAYLOAD):] if ev.payload.startswith(CONFIRM_PAYLOAD) else ""
+        for r in state.reminders:
+            if aid and r.get("appointment_id") == aid:
+                r["confirmed_at"] = now
         state.code = state.code or st.next_code()
         blocked = _gate_now(st, state, now, rollout, prior_last_at=prior)
         _hold_pre_golive(state, blocked, now)  # Chris's chat at go-live stays hers
@@ -1100,28 +1121,29 @@ def _reminder_confirm(st, client, ev: Inbound, now: float, rollout: dict) -> Non
         events.record("silent", ev.wa_id,
                       reason="confirm_repeat" if allowed else blocked.reason)
     if not (blocked and blocked.reason in ("kill_switch", "not_live")):
-        _confirm_in_plato(ev)
+        _confirm_in_plato(ev.wa_id, aid)
 
 
-def _confirm_in_plato(ev) -> None:
-    """Record a reminder's Confirm tap in Plato (code_Right "Confirmed"), the same
-    status Plato's own Confirm link sets, so the reminder and confirmation
-    emails stop asking. The appointment id rides the button payload
-    (reminder_confirm:<id>, set by scripts/reminders). Best effort: the patient
-    already has their thank-you, and staff see an unconfirmed slot at worst."""
-    prefix = "reminder_confirm:"
-    if not (ev.payload or "").startswith(prefix):
+def _confirm_in_plato(wa_id: str, appointment_id: str, how: str = "button") -> None:
+    """Mark the appointment Confirmed in Plato (code_Right "Confirmed"), the
+    same status Plato's own Confirm link sets, so the reminder and confirmation
+    emails stop asking. From a reminder's Confirm tap (the id rides the button
+    payload, reminder_confirm:<id>, set by scripts/reminders) or a typed
+    "confirm" after one (the id from the chat's reminders). Best effort: staff
+    see an unconfirmed slot at worst."""
+    if not appointment_id:
         return
     try:
-        res = booking_client.confirm(ev.payload[len(prefix):], wa_id=ev.wa_id)
+        res = booking_client.confirm(appointment_id, wa_id=wa_id)
         # `reason`, not fields of their own: the events table has no
         # already/dry_run columns, so those rows never landed (Nov 2026).
-        events.record("reminder_confirmed_in_plato", ev.wa_id,
+        events.record("reminder_confirmed_in_plato", wa_id,
                       reason="dry_run" if res.get("dry_run")
-                      else "already" if res.get("already") else "confirmed")
+                      else "already" if res.get("already") else "confirmed",
+                      kind=how)
     except booking_client.BookingFailed as e:
         log.warning("plato confirm failed (%s)", e.code)
-        events.record("reminder_confirm_failed", ev.wa_id, reason=e.code)
+        events.record("reminder_confirm_failed", wa_id, reason=e.code, kind=how)
 
 
 def handle_inbound(ev: Inbound, received: float, resumed: bool = False) -> None:
@@ -1180,9 +1202,20 @@ def handle_inbound(ev: Inbound, received: float, resumed: bool = False) -> None:
         _hold_pre_golive(state, blocked, now)
         if not blocked:
             state.owner = "agent"  # claimed under the lock: the rest of a burst passes
+        # A typed "confirm" after a reminder: confirmed, for Plato and for the
+        # model (_reminder_note), whoever has the chat.
+        confirm_ids = []
+        if is_typed_confirm(ev.text):
+            for r in open_reminders(state, now):
+                if not r.get("confirmed_at"):
+                    r["confirmed_at"] = now
+                    confirm_ids.append(r.get("appointment_id", ""))
         st.save(state)
         history = list(state.history)
     _mode_event(state, old, now)
+    if confirm_ids and not (blocked and blocked.reason in ("kill_switch", "not_live")):
+        for aid in confirm_ids:
+            _confirm_in_plato(ev.wa_id, aid, how="typed")
     if not resumed:
         events.record("inbound", ev.wa_id, kind=ev.kind,
                       webhook_lag_s=round(received - ev.ts, 1))
@@ -1234,7 +1267,8 @@ def handle_inbound(ev: Inbound, received: float, resumed: bool = False) -> None:
                         patient="; ".join(filter(None, [
                             tools.describe_patient(patient),
                             _late_change_note(earlier_late, patient.get("waiver_used")),
-                            _booked_note(state)])))
+                            _booked_note(state),
+                            _reminder_note(state, now)])))
     _schedule_warm()
     p = res.proposal
     p.reply = mask_customer_emails(p.reply, history)
@@ -1735,6 +1769,64 @@ def booking_confirmed():
     events.record("booked", wa_id, intent="booking", reason=f"{b.get('source', 'web')}"
                   f"{':acknowledged' if acked else ''}")
     return jsonify({"matched": True, "acknowledged": acked})
+
+
+@app.post("/internal/reminder-sent")
+def reminder_sent():
+    """scripts/reminders calls this after each 48-hour reminder template it
+    sends. The reminder goes into the chat (the model sees what the customer
+    is answering) and the agent takes the chat back from a pause a person's
+    message caused (`policy.resume_for_reminder`; owner, 3 Dec 2026). Nothing
+    is sent. `backfill` (reminders sent before this existed) puts the line at
+    its own time in the history."""
+    if not (config.INTERNAL_TOKEN and hmac.compare_digest(
+            request.headers.get("X-Internal-Token", ""), config.INTERNAL_TOKEN)):
+        return "forbidden", 403
+    b = request.get_json(silent=True) or {}
+    digits = "".join(ch for ch in str(b.get("phone", "")) if ch.isdigit())
+    if len(digits) < 8 or not b.get("appointment_id"):
+        return jsonify({"matched": False}), 400
+    wa_id = digits if len(digits) > 8 else "65" + digits
+    if wa_id in config.STAFF:
+        return jsonify({"matched": False, "staff": True})
+    st, _, _ = _deps()
+    now = time.time()
+    sent_at = float(b.get("sent_at") or now)
+    line = (f"(48-hour reminder template sent, with Confirm and Reschedule buttons): "
+            f"{b.get('text') or ''}").strip()
+    with locks(wa_id):
+        state = st.load(wa_id)
+        old = state.mode
+        if not any(h.get("id") == b.get("wamid") for h in state.history if b.get("wamid")):
+            append_history(state, "agent", line, sent_at, b.get("wamid") or "")
+            if b.get("backfill"):  # the reply that came after it stays after it
+                state.history.sort(key=lambda h: h.get("ts") or 0)
+        note_reminder(state, {"appointment_id": str(b["appointment_id"]),
+                              "date": b.get("date", ""), "when": b.get("when", ""),
+                              "service": b.get("service", ""), "with": b.get("with", ""),
+                              "at": sent_at, "confirmed_at": 0})
+        # A replay: a Confirm they already sent after it (a tap in Chris's
+        # chat never reached Plato, a typed one was never read as one) counts.
+        confirmed_late = False
+        rem = state.reminders[-1]
+        if b.get("backfill") and not rem.get("confirmed_at") and rem in open_reminders(
+                state, now):
+            confirmed_late = any(
+                h["role"] == "customer" and (h.get("ts") or 0) > sent_at
+                and is_typed_confirm(h.get("text") or "") for h in state.history)
+            if confirmed_late:
+                rem["confirmed_at"] = now
+        state.code = state.code or st.next_code()
+        resumed = wa_id not in config.ALWAYS_HUMAN and resume_for_reminder(state, now)
+        st.save(state)
+    _mode_event(state, old, now)
+    events.record("reminder_sent", wa_id, reason=("resumed" if resumed else state.mode)
+                  + (":backfill" if b.get("backfill") else ""))
+    if confirmed_late and not (config.KILL_SWITCH or st.get_kill() or _not_live(st)):
+        _confirm_in_plato(wa_id, rem["appointment_id"], how="backfill")
+    return jsonify({"matched": True, "resumed": resumed, "mode": state.mode,
+                    "code": state.code, "confirmed": confirmed_late,
+                    "unanswered": bool(unanswered_message(state, now))})
 
 
 @app.get("/feedback")

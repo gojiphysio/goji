@@ -239,15 +239,25 @@ The WhatsApp assistant. What it is and how to run it: [`README.md`](README.md).
   intent there), the count in the subject. Every outcome belongs to a
   section: cancellations and getting-worse chats were in none, so they never
   appeared.
-- **A reminder's Confirm tap is thanked, in Chris's chats too.** One fixed
-  line, no model call (`app._reminder_confirm`), and the tap is marked
-  Confirmed in Plato whatever the chat's mode. Chats paused because a person
-  wrote in them, or Chris's from before go-live, get the thank-you and stay
-  hers (`policy.may_thank_confirm`); a deliberate pause, a chat a person took
-  over, the kill switch and before go-live get nothing. A second tap within
-  6 hours isn't thanked again. Before this, most taps landed in paused chats
-  and got silence and no Plato update, and patients tapped two or three
-  times (3 Dec 2026).
+- **A 48-hour reminder hands the chat back to the agent** (owner, 3 Dec
+  2026). scripts/reminders calls `/internal/reminder-sent` after each
+  WhatsApp reminder: the reminder goes into the history (the model sees what
+  a reply answers), it's kept on the chat (`state.reminders`), and a chat
+  paused by a person's message, or Chris's from before go-live, goes back
+  to the agent (`policy.resume_for_reminder`). Nothing is sent. A
+  deliberate pause, the watch list and a chat a person took over (`human`,
+  `waiting`) stay as they are. Chris writing again pauses it as usual.
+  Reminders sent before this were replayed with
+  `reminders/backfill_agent.py` (lines land at their own time).
+- **Confirming a reminder.** A Confirm tap gets one fixed thank-you, no
+  model call (`app._reminder_confirm`), in Chris's paused chats too
+  (`policy.may_thank_confirm`), never twice in 6 hours. A typed "confirm"
+  (`policy.is_typed_confirm`; a question or a hedge isn't one) after a
+  reminder in the last 3 days goes to the model, whose context says it's
+  confirmed (`_reminder_note`). Both mark the appointment Confirmed in Plato
+  whatever the chat's mode, except under the kill switch or before go-live.
+  Before this, most taps landed in paused chats and got silence and no
+  Plato update, and patients tapped two or three times (3 Dec 2026).
 - **A home visit never gets the clinic's address.** Every customer message
   about a home visit leaves out Lentor Modern and directions: the
   confirmation template is picked on goji-booking's `home` flag, and with no

@@ -72,6 +72,9 @@ class ChatState:
     name: str = ""                 # WhatsApp profile name, for staff pings and the summary
     outcomes: list[dict] = field(default_factory=list)  # {at, intent, outcome}: morning summary
     off_topic_strikes: int = 0     # off-topic messages in a row (note_off_topic)
+    # 48-hour reminders sent to this number (app.reminder_sent), newest last:
+    # {appointment_id, date, when, service, with, at, confirmed_at}.
+    reminders: list[dict] = field(default_factory=list)
 
     def to_dict(self) -> dict:
         return dict(self.__dict__)
@@ -230,6 +233,64 @@ def gate(state: ChatState, now: float, *, kill_switch: bool = config.KILL_SWITCH
     if scope_out:
         return Decision(SILENT, "out_of_scope")
     return None
+
+
+# A 48-hour reminder hands the chat back to the agent (owner, 3 Dec 2026), so
+# it answers the Confirm or Reschedule reply. Only from the pauses a person's
+# message causes: a deliberate PAUSE, the watch list and a chat a person took
+# over (red flag, sensitive topic) stay as they are.
+REMINDER_RESUMES = frozenset({HUMAN_REPLIED, "pre_golive_chat"})
+REMINDERS_KEEP = 5
+REMINDER_OPEN_S = 3 * 86400
+
+
+def resume_for_reminder(state: ChatState, now: float) -> bool:
+    """The reminder just went out: the agent takes the chat, as on RESUME
+    (nothing is sent; it answers the customer's next message). Returns True
+    if the chat was handed back."""
+    if state.mode == PAUSED and state.mode_reason not in REMINDER_RESUMES:
+        return False
+    if state.mode in (HUMAN, WAITING):
+        return False
+    resumed = set_mode(state, AGENT, "reminder_sent", now)
+    state.owner = "agent"  # also clears the go-live cut-off for Chris's old chats
+    if resumed:
+        state.off_topic_strikes = 0
+        state.pending_for_chris, state.pending_draft, state.last_auto = "", {}, {}
+    return resumed
+
+
+def note_reminder(state: ChatState, r: dict) -> None:
+    """Keep the latest reminders, one per appointment. A confirmation already
+    noted for it stays (a replayed reminder doesn't undo it)."""
+    prev = next((x for x in state.reminders
+                 if x.get("appointment_id") == r.get("appointment_id")), {})
+    r = {**r, "confirmed_at": r.get("confirmed_at") or prev.get("confirmed_at", 0)}
+    state.reminders = [x for x in state.reminders
+                       if x.get("appointment_id") != r.get("appointment_id")] + [r]
+    del state.reminders[:-REMINDERS_KEEP]
+
+
+def open_reminders(state: ChatState, now: float) -> list[dict]:
+    """Reminders a reply can still be about: sent in the last 3 days for an
+    appointment that isn't past (Singapore date)."""
+    today = datetime.fromtimestamp(now, SGT).date().isoformat()
+    return [r for r in state.reminders
+            if now - r.get("at", 0) < REMINDER_OPEN_S and (r.get("date") or "") >= today]
+
+
+# A typed "Confirm" (or "confirmed, thanks", "yes I confirm") in reply to a
+# reminder: it goes to the model as confirmed, and the code marks Plato.
+# A question or a hedge ("can I confirm later?", "not confirmed yet") isn't.
+_CONFIRM_TYPED = re.compile(r"\bconfirm(ed|ing)?\b", re.I)
+_CONFIRM_NOT = re.compile(
+    r"\?|n['’]t\b|\b(not|cannot|unable|later|tbc|reschedul\w*|cancel\w*|change|move|"
+    r"postpone|instead|another|other)\b", re.I)
+
+
+def is_typed_confirm(text: str) -> bool:
+    t = (text or "").strip()
+    return 0 < len(t) <= 80 and bool(_CONFIRM_TYPED.search(t)) and not _CONFIRM_NOT.search(t)
 
 
 # Gate reasons a reminder's Confirm tap still gets its one-line thank-you past
