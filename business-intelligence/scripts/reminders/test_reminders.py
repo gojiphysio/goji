@@ -1205,3 +1205,62 @@ def test_group_carries_the_form_link():
         {**_row("b", "s@x.com", "14:00"), "form_url": "https://f"},
     ])
     assert groups[0]["form_url"] == "https://f"
+
+
+# --- telling the assistant (wa_agent /internal/reminder-sent) --------------
+
+class _Posts:
+    def __init__(self, status=200, body=None, exc=None):
+        self.calls, self.status, self.body, self.exc = [], status, body or {"matched": True}, exc
+
+    def post(self, url, json=None, headers=None, timeout=None):
+        if self.exc:
+            raise self.exc
+        self.calls.append({"url": url, "json": json, "headers": headers})
+        s, b = self.status, self.body
+
+        class R:
+            status_code = s
+
+            def json(self_inner):
+                return b
+        return R()
+
+
+PARAMS = ["Sarah", "physiotherapy", "Thu 26 Nov, 10:00am", "Cheryl"]
+
+
+def test_tell_agent_posts_the_reminder(monkeypatch):
+    monkeypatch.setattr(wa, "WA_AGENT_URL", "https://agent.example/")
+    monkeypatch.setattr(wa, "INTERNAL_TOKEN", "t")
+    monkeypatch.setattr(wa, "OVERRIDE_TO", "")
+    s = _Posts()
+    assert wa.tell_agent("6591234567", PARAMS, "appt1", "wamid.1", "2026-11-26", session=s)
+    c = s.calls[0]
+    assert c["url"] == "https://agent.example/internal/reminder-sent"
+    assert c["headers"] == {"X-Internal-Token": "t"}
+    assert c["json"]["appointment_id"] == "appt1" and c["json"]["wamid"] == "wamid.1"
+    assert c["json"]["when"] == "Thu 26 Nov, 10:00am" and c["json"]["with"] == "Cheryl"
+    assert c["json"]["text"].startswith("Hi Sarah, a reminder of your physiotherapy")
+    assert "backfill" not in c["json"]
+
+
+def test_tell_agent_is_off_without_config_or_in_test_mode(monkeypatch):
+    s = _Posts()
+    monkeypatch.setattr(wa, "WA_AGENT_URL", "")
+    monkeypatch.setattr(wa, "INTERNAL_TOKEN", "t")
+    assert wa.tell_agent("6591234567", PARAMS, "a", "w", "2026-11-26", session=s) is None
+    monkeypatch.setattr(wa, "WA_AGENT_URL", "https://agent.example")
+    monkeypatch.setattr(wa, "OVERRIDE_TO", "6599999999")
+    assert wa.tell_agent("6591234567", PARAMS, "a", "w", "2026-11-26", session=s) is None
+    assert s.calls == []
+
+
+def test_tell_agent_failure_never_raises(monkeypatch):
+    import requests
+    monkeypatch.setattr(wa, "WA_AGENT_URL", "https://agent.example")
+    monkeypatch.setattr(wa, "INTERNAL_TOKEN", "t")
+    monkeypatch.setattr(wa, "OVERRIDE_TO", "")
+    assert wa.tell_agent("6591234567", PARAMS, "a", "w", "d",
+                         session=_Posts(exc=requests.ConnectionError())) is None
+    assert wa.tell_agent("6591234567", PARAMS, "a", "w", "d", session=_Posts(status=500)) is None

@@ -295,3 +295,51 @@ def send_template(to: str, params: list[str], appointment_id: str, *,
         raise WhatsAppSendError(f"HTTP {resp.status_code}: no message id in response")
     log.info("whatsapp reminder accepted (appointment %s)", appointment_id)
     return msg_id
+
+
+# --- the assistant ---------------------------------------------------------
+
+# After each reminder, the WhatsApp assistant is told (wa_agent
+# /internal/reminder-sent): the reminder goes into the chat, so the model knows
+# what a "Confirm" or "can we move it?" answers, and the agent takes the chat
+# back from a pause Chris's messages caused (owner, 3 Dec 2026). Same shared
+# token as goji-booking's callbacks. Unset = not told.
+WA_AGENT_URL = (os.environ.get("WA_AGENT_URL") or "").strip()
+INTERNAL_TOKEN = os.environ.get("INTERNAL_TOKEN", "")
+
+
+def agent_body(to: str, params: list[str], appointment_id: str, wamid: str,
+               appt_date: str, *, sent_at: float | None = None,
+               backfill: bool = False) -> dict:
+    body = {"phone": to, "appointment_id": appointment_id, "wamid": wamid,
+            "text": render_preview(params), "date": appt_date,
+            "service": params[1], "when": params[2], "with": params[3]}
+    if sent_at:
+        body["sent_at"] = sent_at
+    if backfill:
+        body["backfill"] = True
+    return body
+
+
+def tell_agent(to: str, params: list[str], appointment_id: str, wamid: str,
+               appt_date: str, *, sent_at: float | None = None, backfill: bool = False,
+               session=None) -> dict | None:
+    """Best effort: the reminder already went, so a failure is logged, never
+    raised. Not in WhatsApp test mode (the template went to a tester)."""
+    if not (WA_AGENT_URL and INTERNAL_TOKEN) or OVERRIDE_TO:
+        return None
+    http = session or requests
+    try:
+        r = http.post(WA_AGENT_URL.rstrip("/") + "/internal/reminder-sent",
+                      json=agent_body(to, params, appointment_id, wamid, appt_date,
+                                      sent_at=sent_at, backfill=backfill),
+                      headers={"X-Internal-Token": INTERNAL_TOKEN}, timeout=10)
+    except requests.RequestException as e:
+        log.warning("assistant not told (appointment %s): %s", appointment_id,
+                    e.__class__.__name__)
+        return None
+    if r.status_code != 200:
+        log.warning("assistant not told (appointment %s): HTTP %s", appointment_id,
+                    r.status_code)
+        return None
+    return r.json()

@@ -1151,6 +1151,76 @@ def test_reminder_confirm_tap_without_payload_writes_nothing(env, monkeypatch):
     assert app_mod.wa.sent[-1][1].startswith("Thanks for confirming!")
 
 
+def _confirm_tap(msg_id="wamid.tap1", payload="reminder_confirm:abc123", ts=1763431200):
+    body = inbound(kind="button", msg_id=msg_id, ts=ts)
+    body["entry"][0]["changes"][0]["value"]["messages"][0]["button"] = {
+        "text": "Confirm", "payload": payload}
+    return body
+
+
+def _pause(reason):
+    state = app_mod.store.load(CUSTOMER)
+    state.mode, state.mode_reason, state.owner = PAUSED, reason, "human"
+    import time as _t
+    state.mode_since = state.last_human_at = _t.time()
+    app_mod.store.save(state)
+
+
+def test_confirm_tap_in_chris_chat_is_thanked_and_stays_hers(env, monkeypatch):
+    client, rec, _ = env
+    calls = []
+    monkeypatch.setattr(app_mod.booking_client, "confirm",
+                        lambda aid, wa_id: calls.append(aid) or {"ok": True})
+    _pause("human_replied")
+    post(client, _confirm_tap())
+    assert app_mod.wa.sent[-1][1] == app_mod.CONFIRM_THANKS
+    assert app_mod.claude.requests == []
+    assert ("reminder_confirmed", {"reason": "button:paused"}) in rec
+    assert calls == ["abc123"]
+    state = app_mod.store.load(CUSTOMER)
+    assert state.mode == PAUSED and state.mode_reason == "human_replied"
+
+
+def test_confirm_tap_in_deliberately_paused_chat_is_silent_but_recorded(env, monkeypatch):
+    client, rec, _ = env
+    calls = []
+    monkeypatch.setattr(app_mod.booking_client, "confirm",
+                        lambda aid, wa_id: calls.append(aid) or {"ok": True})
+    _pause("staff_paused")
+    post(client, _confirm_tap())
+    assert app_mod.wa.sent == []
+    assert ("silent", {"reason": "paused"}) in rec
+    assert calls == ["abc123"]                       # Plato still hears it
+
+
+def test_confirm_tap_under_kill_switch_does_nothing(env, monkeypatch):
+    client, rec, _ = env
+    monkeypatch.setattr(app_mod.booking_client, "confirm",
+                        lambda *a, **k: pytest.fail("kill switch is on"))
+    h = {"X-Admin-Token": "admin-token"}
+    assert client.post("/admin/kill", json={"on": True}, headers=h).status_code == 200
+    post(client, _confirm_tap())
+    assert app_mod.wa.sent == [] and ("silent", {"reason": "kill_switch"}) in rec
+
+
+def test_second_confirm_tap_is_not_thanked_again(env, monkeypatch):
+    client, rec, _ = env
+    monkeypatch.setattr(app_mod.booking_client, "confirm", lambda aid, wa_id: {"ok": True})
+    post(client, _confirm_tap())
+    post(client, _confirm_tap(msg_id="wamid.tap2"))
+    assert [m for m in app_mod.wa.sent if m[1] == app_mod.CONFIRM_THANKS] == \
+        [app_mod.wa.sent[0]]
+    assert ("silent", {"reason": "confirm_repeat"}) in rec
+
+
+def test_plato_confirm_event_fits_the_events_table(env, monkeypatch):
+    client, rec, _ = env
+    monkeypatch.setattr(app_mod.booking_client, "confirm",
+                        lambda aid, wa_id: {"ok": True, "already": True})
+    post(client, _confirm_tap())
+    assert ("reminder_confirmed_in_plato", {"reason": "already", "kind": "button"}) in rec
+
+
 def test_plato_confirm_failure_is_recorded_not_raised(env, monkeypatch):
     client, rec, _ = env
 
@@ -1161,7 +1231,7 @@ def test_plato_confirm_failure_is_recorded_not_raised(env, monkeypatch):
     body["entry"][0]["changes"][0]["value"]["messages"][0]["button"] = {
         "text": "Confirm", "payload": "reminder_confirm:abc123"}
     post(client, body)
-    assert ("reminder_confirm_failed", {"reason": "not_found"}) in rec
+    assert ("reminder_confirm_failed", {"reason": "not_found", "kind": "button"}) in rec
 
 
 def test_secret_link_url_handshake_and_post(env, monkeypatch):
@@ -1518,3 +1588,115 @@ def test_the_first_times_offered_come_with_the_booking_link(env, monkeypatch):
                                        "Which suits you?"))
     post(client, inbound(msg_id="wamid.in2", text="after sat noon?"))
     assert not any("go.gojiphysio.com" in t for _, t in app_mod.wa.sent[count:])
+
+
+# --- 48-hour reminders: the agent takes the chat; a typed "confirm" counts ---
+
+def _reminder(client, monkeypatch, **extra):
+    monkeypatch.setattr(config, "INTERNAL_TOKEN", "t")
+    import datetime as _dt
+    day = (_dt.datetime.now(_dt.timezone(_dt.timedelta(hours=8))).date()
+           + _dt.timedelta(days=2)).isoformat()
+    body = {"phone": CUSTOMER, "appointment_id": "appt9", "wamid": "wamid.rem1",
+            "text": "Hi Ann, a reminder of your physiotherapy appointment on Sat 5 Dec, "
+                    "10:00am with Claire at Goji.", "date": day,
+            "when": "Sat 5 Dec, 10:00am", "service": "physiotherapy", "with": "Claire",
+            **extra}
+    return client.post("/internal/reminder-sent", headers={"X-Internal-Token": "t"}, json=body)
+
+
+def test_reminder_needs_the_token(env, monkeypatch):
+    client, _, _ = env
+    monkeypatch.setattr(config, "INTERNAL_TOKEN", "t")
+    assert client.post("/internal/reminder-sent", json={"phone": CUSTOMER}).status_code == 403
+
+
+def test_reminder_hands_chris_chat_back_to_the_agent(env, monkeypatch):
+    client, rec, _ = env
+    _pause("human_replied")
+    r = _reminder(client, monkeypatch).get_json()
+    assert r["resumed"] and r["mode"] == AGENT
+    state = app_mod.store.load(CUSTOMER)
+    assert state.mode == AGENT and state.owner == "agent"
+    assert state.history[-1]["role"] == "agent" and "48-hour reminder" in state.history[-1]["text"]
+    assert state.reminders[0]["appointment_id"] == "appt9"
+    assert app_mod.wa.sent == []                       # nothing is sent
+    assert ("reminder_sent", {"reason": "resumed"}) in rec
+
+
+def test_reminder_leaves_a_deliberate_pause(env, monkeypatch):
+    client, _, _ = env
+    _pause("staff_paused")
+    assert not _reminder(client, monkeypatch).get_json()["resumed"]
+    assert app_mod.store.load(CUSTOMER).mode == PAUSED
+
+
+def test_reminder_twice_keeps_one_line(env, monkeypatch):
+    client, _, _ = env
+    _reminder(client, monkeypatch)
+    _reminder(client, monkeypatch)
+    state = app_mod.store.load(CUSTOMER)
+    assert sum("48-hour reminder" in h["text"] for h in state.history) == 1
+    assert len(state.reminders) == 1
+
+
+def test_backfilled_reminder_goes_before_the_reply(env, monkeypatch):
+    client, _, _ = env
+    import time as _t
+    post(client, _confirm_tap())                       # the tap came in first
+    tap_ts = app_mod.store.load(CUSTOMER).history[0]["ts"]
+    _reminder(client, monkeypatch, backfill=True, sent_at=tap_ts - 60)
+    roles = [h["role"] for h in app_mod.store.load(CUSTOMER).history]
+    assert roles[:2] == ["agent", "customer"]
+
+
+def test_typed_confirm_goes_to_the_model_as_confirmed(env, monkeypatch):
+    client, rec, _ = env
+    calls = []
+    monkeypatch.setattr(app_mod.booking_client, "confirm",
+                        lambda aid, wa_id: calls.append(aid) or {"ok": True})
+    _pause("human_replied")
+    _reminder(client, monkeypatch)
+    app_mod.claude.queue.append(final(reply="Thanks for confirming, see you Saturday!"))
+    post(client, inbound(msg_id="wamid.c1", text="Confirmed, thank you"))
+    assert calls == ["appt9"]
+    assert ("reminder_confirmed_in_plato", {"reason": "confirmed", "kind": "typed"}) in rec
+    sent_to_model = json.dumps(app_mod.claude.requests[-1])
+    assert "48-hour reminder" in sent_to_model and "marked Confirmed" in sent_to_model
+    assert app_mod.wa.sent[-1][1] == "Thanks for confirming, see you Saturday!"
+
+
+def test_typed_confirm_without_a_reminder_writes_nothing(env, monkeypatch):
+    client, _, _ = env
+    monkeypatch.setattr(app_mod.booking_client, "confirm",
+                        lambda *a, **k: pytest.fail("no reminder to confirm"))
+    app_mod.claude.queue.append(final())
+    post(client, inbound(text="confirm"))
+
+
+def test_confirm_tap_marks_the_reminder_confirmed(env, monkeypatch):
+    client, _, _ = env
+    monkeypatch.setattr(app_mod.booking_client, "confirm", lambda aid, wa_id: {"ok": True})
+    _reminder(client, monkeypatch)
+    post(client, _confirm_tap(payload="reminder_confirm:appt9"))
+    assert app_mod.store.load(CUSTOMER).reminders[0]["confirmed_at"] > 0
+
+
+def test_backfill_counts_a_confirm_tap_already_sent(env, monkeypatch):
+    client, rec, _ = env
+    calls = []
+    monkeypatch.setattr(app_mod.booking_client, "confirm",
+                        lambda aid, wa_id: calls.append(aid) or {"ok": True})
+    _pause("staff_paused")                             # tap was silent, no Plato
+    import time as _t
+    post(client, _confirm_tap(payload="Confirm", ts=int(_t.time()) - 3600))
+    calls.clear()
+    tap_ts = app_mod.store.load(CUSTOMER).history[-1]["ts"]
+    r = _reminder(client, monkeypatch, backfill=True, sent_at=tap_ts - 60).get_json()
+    assert r["confirmed"] and calls == ["appt9"]
+    assert ("reminder_confirmed_in_plato", {"reason": "confirmed", "kind": "backfill"}) in rec
+    assert app_mod.store.load(CUSTOMER).reminders[0]["confirmed_at"] > 0
+    # Replaying it again keeps it confirmed and doesn't write twice.
+    _reminder(client, monkeypatch, backfill=True, sent_at=tap_ts - 60)
+    assert calls == ["appt9"]
+    assert app_mod.store.load(CUSTOMER).reminders[0]["confirmed_at"] > 0

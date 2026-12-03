@@ -490,3 +490,28 @@ def test_unanswered_message_only_when_nothing_followed_and_window_open():
         st.history.pop()
     st.last_customer_at = now - 2 * 86400                             # window closed
     assert unanswered_message(st, now) == {}
+
+
+def test_typed_confirm():
+    from wa_agent.policy import is_typed_confirm
+    for yes in ("Confirm", "confirm", "Confirmed, thank you", "Yes I confirm 👍",
+                "ok confirm", "Confirming!"):
+        assert is_typed_confirm(yes), yes
+    for no in ("Can I confirm later?", "not confirmed yet", "I can't confirm",
+               "confirm but can I reschedule to 3pm", "hello", "",
+               "Confirm cancel", "confirmation email didn't come?"):
+        assert not is_typed_confirm(no), no
+
+
+def test_resume_for_reminder_modes():
+    from wa_agent.policy import ChatState, resume_for_reminder, HUMAN, WAITING
+    for reason, expect in (("human_replied", True), ("pre_golive_chat", True),
+                           ("staff_paused", False), ("watchlist", False)):
+        s = ChatState(wa_id="1", mode=PAUSED, mode_reason=reason)
+        assert resume_for_reminder(s, 1.0) is expect, reason
+    for mode in (HUMAN, WAITING):
+        s = ChatState(wa_id="1", mode=mode)
+        assert not resume_for_reminder(s, 1.0) and s.mode == mode
+    s = ChatState(wa_id="1")
+    resume_for_reminder(s, 1.0)
+    assert s.owner == "agent"
