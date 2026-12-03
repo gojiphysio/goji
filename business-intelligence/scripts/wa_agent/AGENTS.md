@@ -239,6 +239,15 @@ The WhatsApp assistant. What it is and how to run it: [`README.md`](README.md).
   intent there), the count in the subject. Every outcome belongs to a
   section: cancellations and getting-worse chats were in none, so they never
   appeared.
+- **A reminder's Confirm tap is thanked, in Chris's chats too.** One fixed
+  line, no model call (`app._reminder_confirm`), and the tap is marked
+  Confirmed in Plato whatever the chat's mode. Chats paused because a person
+  wrote in them, or Chris's from before go-live, get the thank-you and stay
+  hers (`policy.may_thank_confirm`); a deliberate pause, a chat a person took
+  over, the kill switch and before go-live get nothing. A second tap within
+  6 hours isn't thanked again. Before this, most taps landed in paused chats
+  and got silence and no Plato update, and patients tapped two or three
+  times (3 Dec 2026).
 - **A home visit never gets the clinic's address.** Every customer message
   about a home visit leaves out Lentor Modern and directions: the
   confirmation template is picked on goji-booking's `home` flag, and with no

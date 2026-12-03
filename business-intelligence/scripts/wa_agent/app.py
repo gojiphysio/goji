@@ -66,7 +66,7 @@ from .policy import (AGENT, DRAFT, ESCALATE, HUMAN, LATE_CHANGE_H, OFF_TOPIC, PA
                      add_booking_link, decide, drop_repeat_page_links, gate,
                      human_replied_since,
                      is_acknowledgement, is_positive_reaction, mask_customer_emails,
-                     media_ping_due, on_human_message,
+                     may_thank_confirm, media_ping_due, on_human_message,
                      reply_problems, set_mode, unanswered_message)
 from .state import ChatLocks, append_history, make_store, mark_seen, note_outcome, parse_code
 from .whatsapp import (Echo, HistoryChunk, Inbound, Status, WhatsAppClient, parse_webhook,
@@ -1058,6 +1058,51 @@ def _customer_reaction(ev: Inbound) -> None:
            last_message=ev.text)
 
 
+CONFIRM_THANKS = "Thanks for confirming! See you then 😊"
+# A second tap this soon after the thank-you gets nothing more.
+CONFIRM_THANKS_REPEAT_S = 6 * 3600
+
+
+def _reminder_confirm(st, client, ev: Inbound, now: float, rollout: dict) -> None:
+    """The reminder template's Confirm tap: thank them, no model call
+    (Reschedule goes to the agent like any message). The thank-you also goes
+    out in chats Chris has (`policy.may_thank_confirm`), which stay hers, and
+    the tap is recorded in Plato whatever the chat's mode."""
+    with locks(ev.wa_id):
+        state = st.load(ev.wa_id)
+        if not mark_seen(state, ev.msg_id):
+            return
+        prior = max(state.last_customer_at, state.last_staff_at)
+        old = state.mode
+        apply_pause_expiry(state, now)
+        state.last_customer_at = max(state.last_customer_at, ev.ts or now)
+        last_agent = next((h for h in reversed(state.history) if h["role"] == "agent"), {})
+        thanked_recently = (last_agent.get("text") == CONFIRM_THANKS
+                            and now - (last_agent.get("ts") or 0) < CONFIRM_THANKS_REPEAT_S)
+        append_history(state, "customer", "Confirm", ev.ts, ev.msg_id)
+        state.code = state.code or st.next_code()
+        blocked = _gate_now(st, state, now, rollout, prior_last_at=prior)
+        _hold_pre_golive(state, blocked, now)  # Chris's chat at go-live stays hers
+        allowed = may_thank_confirm(state, blocked)
+        thank = allowed and not thanked_recently
+        if thank:
+            try:
+                mid = client.send_text(ev.wa_id, CONFIRM_THANKS)
+                append_history(state, "agent", CONFIRM_THANKS, time.time(), mid)
+            except Exception as e:
+                log.warning("confirm reply failed: %s", e)
+        st.save(state)
+    _mode_event(state, old, now)
+    if thank:
+        events.record("reminder_confirmed", ev.wa_id,
+                      reason="button" if blocked is None else f"button:{blocked.reason}")
+    else:
+        events.record("silent", ev.wa_id,
+                      reason="confirm_repeat" if allowed else blocked.reason)
+    if not (blocked and blocked.reason in ("kill_switch", "not_live")):
+        _confirm_in_plato(ev)
+
+
 def _confirm_in_plato(ev) -> None:
     """Record a reminder's Confirm tap in Plato (code_Right "Confirmed"), the same
     status Plato's own Confirm link sets, so the reminder and confirmation
@@ -1069,8 +1114,11 @@ def _confirm_in_plato(ev) -> None:
         return
     try:
         res = booking_client.confirm(ev.payload[len(prefix):], wa_id=ev.wa_id)
+        # `reason`, not fields of their own: the events table has no
+        # already/dry_run columns, so those rows never landed (Nov 2026).
         events.record("reminder_confirmed_in_plato", ev.wa_id,
-                      already=bool(res.get("already")), dry_run=bool(res.get("dry_run")))
+                      reason="dry_run" if res.get("dry_run")
+                      else "already" if res.get("already") else "confirmed")
     except booking_client.BookingFailed as e:
         log.warning("plato confirm failed (%s)", e.code)
         events.record("reminder_confirm_failed", ev.wa_id, reason=e.code)
@@ -1097,35 +1145,7 @@ def handle_inbound(ev: Inbound, received: float, resumed: bool = False) -> None:
     if not resumed and _turbo_command(st, client, ev):
         return
     if not resumed and ev.kind == "button" and (ev.text or "").strip().lower() == "confirm":
-        # The reminder template's Confirm tap: thank them, no model call.
-        # (Reschedule goes to the agent like any message.)
-        with locks(ev.wa_id):
-            state = st.load(ev.wa_id)
-            if not mark_seen(state, ev.msg_id):
-                return
-            prior = max(state.last_customer_at, state.last_staff_at)
-            old = state.mode
-            apply_pause_expiry(state, now)
-            state.last_customer_at = max(state.last_customer_at, ev.ts or now)
-            append_history(state, "customer", "Confirm", ev.ts, ev.msg_id)
-            state.code = state.code or st.next_code()
-            blocked = _gate_now(st, state, now, rollout, prior_last_at=prior)
-            if blocked:  # kill switch, Chris's chat, paused...: she sees the tap
-                _hold_pre_golive(state, blocked, now)
-                st.save(state)
-                _mode_event(state, old, now)
-                events.record("silent", ev.wa_id, reason=blocked.reason)
-                return
-            try:
-                mid = client.send_text(ev.wa_id, "Thanks for confirming! See you then 😊")
-                append_history(state, "agent", "Thanks for confirming! See you then 😊",
-                               time.time(), mid)
-            except Exception as e:
-                log.warning("confirm reply failed: %s", e)
-            st.save(state)
-        _mode_event(state, old, now)
-        events.record("reminder_confirmed", ev.wa_id, reason="button")
-        _confirm_in_plato(ev)
+        _reminder_confirm(st, client, ev, now, rollout)
         return
     if not resumed and ev.kind == "document" and ev.media_id:
         ev.text = documents.as_message(_read_document(client, ev), ev.filename, ev.caption)

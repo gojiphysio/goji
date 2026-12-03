@@ -232,6 +232,24 @@ def gate(state: ChatState, now: float, *, kill_switch: bool = config.KILL_SWITCH
     return None
 
 
+# Gate reasons a reminder's Confirm tap still gets its one-line thank-you past
+# (3 Dec 2026). Most reminder chats are Chris's (paused since she wrote in
+# them), and patients there tapped Confirm two or three times when nothing came
+# back. The chat stays hers. Never past the kill switch, before go-live, a
+# deliberate pause (PAUSE, admin, watch list), a chat a person took over (red
+# flags, sensitive topics) or an always-human number.
+_CONFIRM_THANKS_PAST = frozenset({"pre_golive_chat", "clinic_hours", "out_of_scope"})
+
+
+def may_thank_confirm(state: ChatState, blocked: Decision | None) -> bool:
+    """`blocked` is gate()'s answer for the tap."""
+    if blocked is None:
+        return True
+    if blocked.reason == "paused":
+        return state.mode_reason in (HUMAN_REPLIED, "pre_golive_chat")
+    return blocked.reason in _CONFIRM_THANKS_PAST
+
+
 # What a reply may contain, whatever the model was told or tricked into: only
 # Goji's own links, email and numbers, plus Singapore's emergency lines.
 ALLOWED_HOSTS = {"gojiphysio.com", "www.gojiphysio.com", "go.gojiphysio.com",

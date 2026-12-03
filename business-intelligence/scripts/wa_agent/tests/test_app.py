@@ -1151,6 +1151,76 @@ def test_reminder_confirm_tap_without_payload_writes_nothing(env, monkeypatch):
     assert app_mod.wa.sent[-1][1].startswith("Thanks for confirming!")
 
 
+def _confirm_tap(msg_id="wamid.tap1", payload="reminder_confirm:abc123"):
+    body = inbound(kind="button", msg_id=msg_id)
+    body["entry"][0]["changes"][0]["value"]["messages"][0]["button"] = {
+        "text": "Confirm", "payload": payload}
+    return body
+
+
+def _pause(reason):
+    state = app_mod.store.load(CUSTOMER)
+    state.mode, state.mode_reason, state.owner = PAUSED, reason, "human"
+    import time as _t
+    state.mode_since = state.last_human_at = _t.time()
+    app_mod.store.save(state)
+
+
+def test_confirm_tap_in_chris_chat_is_thanked_and_stays_hers(env, monkeypatch):
+    client, rec, _ = env
+    calls = []
+    monkeypatch.setattr(app_mod.booking_client, "confirm",
+                        lambda aid, wa_id: calls.append(aid) or {"ok": True})
+    _pause("human_replied")
+    post(client, _confirm_tap())
+    assert app_mod.wa.sent[-1][1] == app_mod.CONFIRM_THANKS
+    assert app_mod.claude.requests == []
+    assert ("reminder_confirmed", {"reason": "button:paused"}) in rec
+    assert calls == ["abc123"]
+    state = app_mod.store.load(CUSTOMER)
+    assert state.mode == PAUSED and state.mode_reason == "human_replied"
+
+
+def test_confirm_tap_in_deliberately_paused_chat_is_silent_but_recorded(env, monkeypatch):
+    client, rec, _ = env
+    calls = []
+    monkeypatch.setattr(app_mod.booking_client, "confirm",
+                        lambda aid, wa_id: calls.append(aid) or {"ok": True})
+    _pause("staff_paused")
+    post(client, _confirm_tap())
+    assert app_mod.wa.sent == []
+    assert ("silent", {"reason": "paused"}) in rec
+    assert calls == ["abc123"]                       # Plato still hears it
+
+
+def test_confirm_tap_under_kill_switch_does_nothing(env, monkeypatch):
+    client, rec, _ = env
+    monkeypatch.setattr(app_mod.booking_client, "confirm",
+                        lambda *a, **k: pytest.fail("kill switch is on"))
+    h = {"X-Admin-Token": "admin-token"}
+    assert client.post("/admin/kill", json={"on": True}, headers=h).status_code == 200
+    post(client, _confirm_tap())
+    assert app_mod.wa.sent == [] and ("silent", {"reason": "kill_switch"}) in rec
+
+
+def test_second_confirm_tap_is_not_thanked_again(env, monkeypatch):
+    client, rec, _ = env
+    monkeypatch.setattr(app_mod.booking_client, "confirm", lambda aid, wa_id: {"ok": True})
+    post(client, _confirm_tap())
+    post(client, _confirm_tap(msg_id="wamid.tap2"))
+    assert [m for m in app_mod.wa.sent if m[1] == app_mod.CONFIRM_THANKS] == \
+        [app_mod.wa.sent[0]]
+    assert ("silent", {"reason": "confirm_repeat"}) in rec
+
+
+def test_plato_confirm_event_fits_the_events_table(env, monkeypatch):
+    client, rec, _ = env
+    monkeypatch.setattr(app_mod.booking_client, "confirm",
+                        lambda aid, wa_id: {"ok": True, "already": True})
+    post(client, _confirm_tap())
+    assert ("reminder_confirmed_in_plato", {"reason": "already"}) in rec
+
+
 def test_plato_confirm_failure_is_recorded_not_raised(env, monkeypatch):
     client, rec, _ = env
 
