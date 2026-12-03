@@ -10,7 +10,7 @@
  * opens that accordion. Old URLs (/privacy/, /shop/policies/, /terms/) forward
  * here (components/PolicyRedirect.astro).
  *
- * The shop and appointment copy is Goji's approved wording (30 Nov 2026). Don't
+ * The shop and appointment copy is Goji's approved wording (30 Nov 2026; no delivery charges of any kind from 3 Dec 2026). Don't
  * add or change a commercial term (fee, expiry, refund, deduction) without
  * Goji's approval, and keep these in step when one changes:
  *   - cancellation notice and fee: booking/confirmations.py POLICY and the
@@ -25,8 +25,8 @@ import BaseLayout from "../layouts/BaseLayout.astro";
 import { SITE } from "../lib/site.ts";
 import { CTA, cta } from "../lib/links.ts";
 
-const lastUpdated = "30 November 2026";
-const lastUpdatedIso = "2026-11-30";
+const lastUpdated = "3 December 2026";
+const lastUpdatedIso = "2026-12-03";
 const wa = cta(CTA.whatsapp.slug);
 
 const groups = [
@@ -82,7 +82,7 @@ const groups = [
         <div class="pol-text">
           <p>Complimentary delivery within Singapore is available exclusively for orders that include The Goji Mama Postpartum Gift. Other merchandise in the same order is delivered with it. All other orders of physical merchandise are available for in-clinic collection only.</p>
           <p>Orders will be fulfilled within 3–5 working days of successful payment.</p>
-          <p>Please ensure that the recipient's name, contact number and delivery address are accurate. Additional delivery charges may apply if redelivery is required due to incorrect information or unsuccessful delivery attributable to the recipient.</p>
+          <p>Please ensure that the recipient's name, contact number and delivery address are accurate.</p>
           <p>For damaged, incomplete, incorrect or undelivered orders, please contact our team with your order reference.</p>
           <p>Working days refer to Mondays to Fridays, excluding Singapore public holidays.</p>
         </div>
