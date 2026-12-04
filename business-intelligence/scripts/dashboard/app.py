@@ -216,6 +216,13 @@ LINK_SLUGS: dict[str, dict] = {
     # mostly reschedules and cancellations — is separable from inbound enquiry
     # channels in the link-click stats.
     "reminder-wa": {"kind": "whatsapp", "label": "Reminder", "text": "Hi Goji! I have a question about my upcoming appointment."},
+    # The "Leave a Google review" button on the post-visit thank-you template
+    # (reminders/review_ask.py, goji_visit_thanks_review). The template holds
+    # this fixed go-link, so the review page can change without a new template.
+    # Google's write-a-review page for Goji's listing (place id checked against
+    # the Maps link's 0x31da17d0afc7e45f:0x368f3e1f713f2a9a, 4 Dec 2026).
+    "wa-review": {"kind": "url", "label": "Review ask",
+                  "url": "https://search.google.com/local/writereview?placeid=ChIJX-THr9AX2jERmio_cR8-jzY"},
     # Booking confirmation email (booking/confirmations.py): the one email every
     # appointment gets, however it was booked. Changes and cancellations.
     "confirm-wa": {"kind": "whatsapp", "label": "Confirmation", "text": "Hi Goji! I have a question about my booking."},

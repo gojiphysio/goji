@@ -124,7 +124,7 @@ jobs:
         working-directory: business-intelligence/scripts/reminders
         run: |
           pip install -r requirements.txt
-          python -m pytest test_reminders.py -q
+          python -m pytest test_reminders.py test_review_ask.py -q
 
   # ---- 2. Deploy (only after tests pass) ----------------------------------
   deploy:
@@ -182,7 +182,7 @@ jobs:
           # click-to-WhatsApp link clicks, and provider-attribution alert
           # dismissals. The same SA runs the appointment-reminders job, which
           # writes its own send ledger. Everything else stays read-only.
-          for t in patient_followup_events new_patient_welcome_events lead_events link_click_events booking_funnel_events web_session_events mismatch_dismissal_events appointment_reminder_events appointment_confirmation_events dim_patient_contact; do
+          for t in patient_followup_events new_patient_welcome_events lead_events link_click_events booking_funnel_events web_session_events mismatch_dismissal_events appointment_reminder_events appointment_confirmation_events review_request_events dim_patient_contact; do
             bq add-iam-policy-binding \
               --member="serviceAccount:${DASHBOARD_SA}" \
               --role="roles/bigquery.dataEditor" \
@@ -250,9 +250,21 @@ jobs:
               true|false) ;;
               *) echo "::error::Could not read DRY_RUN back from appointment-reminders (got '${dry}')"; exit 1 ;;
             esac
+            # The post-visit thank-you (review_ask.py) keeps its live mode the
+            # same way. Unset reads empty, which is "off".
+            review="$(gcloud run jobs describe appointment-reminders \
+                        --region "${REGION}" --project "${PROJECT}" \
+                        --format='value(spec.template.spec.template.spec.containers[0].env.filter("name:REVIEW_ASK_MODE").extract(value))' \
+                      | tr -d "[]' ")"
           else
             dry="true"
+            review=""
           fi
+          case "${review}" in
+            off|dry_run|live) ;;
+            "") review="off" ;;
+            *) echo "::error::Unexpected REVIEW_ASK_MODE '${review}' on appointment-reminders"; exit 1 ;;
+          esac
           # WhatsApp reminders: ON (clinic decision, 25 Nov 2026: email and
           # WhatsApp in parallel; Meta approved goji_appointment_reminder). They
           # still send nothing until DRY_RUN is false and the scheduler is
@@ -267,11 +279,11 @@ jobs:
           # (WA_AGENT_URL, wa_agent /internal/reminder-sent).
           secrets="GMAIL_APP_PASSWORD=gmail-app-password:latest,PLATO_API_KEY=plato-api-key:latest,INTERNAL_TOKEN=wa-agent-internal-token:latest"
           if [ "${wa}" = "1" ]; then secrets="${secrets},WA_TOKEN=wa-token:latest"; fi
-          echo "Deploying appointment-reminders with DRY_RUN=${dry} WA_REMINDERS_ENABLED=${wa}"
+          echo "Deploying appointment-reminders with DRY_RUN=${dry} WA_REMINDERS_ENABLED=${wa} REVIEW_ASK_MODE=${review}"
           gcloud run jobs deploy appointment-reminders \
             --source . --region "${REGION}" --project "${PROJECT}" \
             --service-account "${DASHBOARD_SA}" \
-            --set-env-vars="BQ_PROJECT=${PROJECT},BQ_DATASET=marts,DRY_RUN=${dry},WA_REMINDERS_ENABLED=${wa},WA_PHONE_NUMBER_ID=${{ vars.WA_PHONE_NUMBER_ID }},WA_API_BASE=${{ vars.WA_API_BASE }},WA_REMINDER_FORM_TEMPLATE=${{ vars.WA_REMINDER_FORM_TEMPLATE }},WA_AGENT_URL=${{ vars.WA_AGENT_URL }}" \
+            --set-env-vars="BQ_PROJECT=${PROJECT},BQ_DATASET=marts,DRY_RUN=${dry},WA_REMINDERS_ENABLED=${wa},WA_PHONE_NUMBER_ID=${{ vars.WA_PHONE_NUMBER_ID }},WA_API_BASE=${{ vars.WA_API_BASE }},WA_REMINDER_FORM_TEMPLATE=${{ vars.WA_REMINDER_FORM_TEMPLATE }},WA_AGENT_URL=${{ vars.WA_AGENT_URL }},REVIEW_ASK_MODE=${review}" \
             --set-secrets="${secrets}" \
             --max-retries=0 \
             --quiet

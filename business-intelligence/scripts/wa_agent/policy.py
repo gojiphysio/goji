@@ -311,6 +311,27 @@ def may_thank_confirm(state: ChatState, blocked: Decision | None) -> bool:
     return blocked.reason in _CONFIRM_THANKS_PAST
 
 
+# The post-visit thank-you (Google review ask, scripts/reminders) goes only to
+# chats nobody is handling: never to one a person took over or is waiting on,
+# a deliberate pause or the watch list (they may be unhappy, or mid-problem),
+# and never past the kill switch or before go-live. A chat paused only because
+# Chris wrote in it is fine: the template is the clinic's, not the agent's.
+REVIEW_ASK_PAUSES = frozenset({HUMAN_REPLIED, "pre_golive_chat"})
+
+
+def review_ask_blocked(state: ChatState, *, kill_switch: bool, not_live: bool) -> str | None:
+    """Why the post-visit thank-you may not go to this chat, or None."""
+    if kill_switch:
+        return "kill_switch"
+    if not_live:
+        return "not_live"
+    if state.mode in (HUMAN, WAITING):
+        return state.mode
+    if state.mode == PAUSED and state.mode_reason not in REVIEW_ASK_PAUSES:
+        return state.mode_reason or "paused"
+    return None
+
+
 # What a reply may contain, whatever the model was told or tricked into: only
 # Goji's own links, email and numbers, plus Singapore's emergency lines.
 ALLOWED_HOSTS = {"gojiphysio.com", "www.gojiphysio.com", "go.gojiphysio.com",
