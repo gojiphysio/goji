@@ -78,6 +78,26 @@ later, on the status webhook (error 131026), which this job never sees, so it
 does not fall back to email. The digest shows who was sent a WhatsApp, so the
 front desk can spot it if a patient says they got nothing.
 
+## Post-visit thank-you (Google review ask)
+
+`review_ask.py`, run by the same job after the reminders. WhatsApp only, **off
+until `REVIEW_ASK_MODE`** (`off` | `dry_run` | `live`; the deploy reads it back
+like `DRY_RUN`). Template `goji_visit_thanks_review` (UTILITY, submitted
+4 Dec 2026): thanks for coming in, hope it went well, a Google review if they
+haven't left one, button `go.gojiphysio.com/wa-review`.
+
+- **Who:** a linked patient with a visit in the last 3 days that wasn't
+  cancelled / no-show **and was invoiced that day** (proof they came).
+- **Once per patient, ever** (`marts.review_request_events`, keyed on
+  `patient_id`). Never on a number that got a reminder in the same run.
+- **The assistant is asked first** (wa_agent `/internal/review-ask`): kill
+  switch, go-live, and no chat a person has or paused on purpose. No answer,
+  no send. After the send it goes into the chat history.
+- No "if you had a good experience": Google's policy forbids asking only happy
+  customers.
+- Turn on: `gcloud run jobs update appointment-reminders --region asia-southeast1
+  --update-env-vars REVIEW_ASK_MODE=dry_run`, read the digest, then `live`.
+
 ## ⚠️ The timezone trap
 
 `stg.appointments.start_at` is `PARSE_TIMESTAMP`'d as if UTC, but Plato stores

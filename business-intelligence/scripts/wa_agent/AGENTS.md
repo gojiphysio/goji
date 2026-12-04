@@ -258,6 +258,12 @@ The WhatsApp assistant. What it is and how to run it: [`README.md`](README.md).
   whatever the chat's mode, except under the kill switch or before go-live.
   Before this, most taps landed in paused chats and got silence and no
   Plato update, and patients tapped two or three times (3 Dec 2026).
+- **The post-visit thank-you asks first.** scripts/reminders' Google
+  review ask calls `/internal/review-ask` (`phase: "check"`) before each
+  send: never past the kill switch or go-live, never to a chat a person has
+  (`human`, `waiting`) or paused on purpose (`policy.review_ask_blocked`);
+  Chris's ordinary pause is fine. After the send (`phase: "sent"`) it goes
+  into the history, nothing else changes (owner, 4 Dec 2026).
 - **A home visit never gets the clinic's address.** Every customer message
   about a home visit leaves out Lentor Modern and directions: the
   confirmation template is picked on goji-booking's `home` flag, and with no

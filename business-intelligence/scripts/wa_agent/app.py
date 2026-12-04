@@ -20,6 +20,7 @@ goji-wa-agent: the WhatsApp assistant's webhook service (Cloud Run).
   GET  /feedback                       one-tap rating from a staff email (signed)
   POST /internal/booking-confirmed     goji-booking: a booking was made (token)
   POST /internal/reminder-sent         scripts/reminders: a 48h reminder went out (token)
+  POST /internal/review-ask            scripts/reminders: may a post-visit thank-you go / it went (token)
   POST /internal/morning-summary       daily email + staff one-liner (admin token)
   GET  /healthcheck
 
@@ -69,7 +70,7 @@ from .policy import (AGENT, DRAFT, ESCALATE, HUMAN, LATE_CHANGE_H, OFF_TOPIC, PA
                      is_acknowledgement, is_positive_reaction, mask_customer_emails,
                      is_typed_confirm, may_thank_confirm, media_ping_due,
                      note_reminder, on_human_message, open_reminders,
-                     resume_for_reminder,
+                     resume_for_reminder, review_ask_blocked,
                      reply_problems, set_mode, unanswered_message)
 from .state import ChatLocks, append_history, make_store, mark_seen, note_outcome, parse_code
 from .whatsapp import (Echo, HistoryChunk, Inbound, Status, WhatsAppClient, parse_webhook,
@@ -1827,6 +1828,44 @@ def reminder_sent():
     return jsonify({"matched": True, "resumed": resumed, "mode": state.mode,
                     "code": state.code, "confirmed": confirmed_late,
                     "unanswered": bool(unanswered_message(state, now))})
+
+
+@app.post("/internal/review-ask")
+def review_ask():
+    """scripts/reminders asks before each post-visit thank-you (the Google
+    review ask) and tells after. `phase: "check"` answers whether it may go
+    (`policy.review_ask_blocked`: kill switch, go-live, and the chat's mode)
+    and changes nothing. `phase: "sent"` puts the message in the chat, so the
+    model knows what a "thanks, will do!" or "it didn't go so well" answers;
+    nothing else changes and nothing is sent."""
+    if not (config.INTERNAL_TOKEN and hmac.compare_digest(
+            request.headers.get("X-Internal-Token", ""), config.INTERNAL_TOKEN)):
+        return "forbidden", 403
+    b = request.get_json(silent=True) or {}
+    digits = "".join(ch for ch in str(b.get("phone", "")) if ch.isdigit())
+    if len(digits) < 8 or b.get("phase") not in ("check", "sent"):
+        return jsonify({"ok": False}), 400
+    wa_id = digits if len(digits) > 8 else "65" + digits
+    if wa_id in config.STAFF:
+        return jsonify({"ok": False, "reason": "staff"})
+    st, _, _ = _deps()
+    now = time.time()
+    if b["phase"] == "check":
+        state = st.load(wa_id)
+        apply_pause_expiry(state, now)  # read only: a lapsed pause counts as lapsed
+        why = review_ask_blocked(state, kill_switch=config.KILL_SWITCH or st.get_kill(),
+                                 not_live=_not_live(st))
+        return jsonify({"ok": why is None, "reason": why or ""})
+    line = (f"(Post-visit thank-you template sent, with a Leave a Google review "
+            f"button): {b.get('text') or ''}").strip()
+    with locks(wa_id):
+        state = st.load(wa_id)
+        if not any(h.get("id") == b.get("wamid") for h in state.history if b.get("wamid")):
+            append_history(state, "agent", line, now, b.get("wamid") or "")
+        state.code = state.code or st.next_code()
+        st.save(state)
+    events.record("review_ask_sent", wa_id, reason=state.mode)
+    return jsonify({"ok": True, "mode": state.mode})
 
 
 @app.get("/feedback")

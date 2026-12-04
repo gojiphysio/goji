@@ -90,6 +90,7 @@ from google.cloud import bigquery
 import registration
 import reminder_mailer as mailer
 import reminder_whatsapp as wa
+import review_ask
 
 logging.basicConfig(
     level=logging.INFO,
@@ -565,6 +566,17 @@ def main() -> int:
         # The sends already happened; losing the ledger means the next run could
         # re-send, so this is loud — but it isn't worth failing the whole job.
         log.error("ledger write failed (sends already made!): %s", e)
+
+    # Post-visit thank-you with the Google review ask (review_ask.py), off
+    # until REVIEW_ASK_MODE. Never two messages to one number in a run: anyone
+    # due a WhatsApp reminder today waits until tomorrow. It never raises.
+    reminded = {wa.normalise_phone(r.get("phone")) for r in rows} if wa_on else set()
+    # WhatsApp only, so it rides on the reminders' WhatsApp switch and config.
+    reviews = review_ask.run(bq, project, dataset, job_dry_run=dry_run,
+                             skip_phones={p for p in reminded if p},
+                             test_email_only=test_mode and not wa.OVERRIDE_TO) if wa_on else None
+    if reviews is not None:
+        notices.append(review_ask.digest_notice(reviews, review_ask.mode(), dry_run))
 
     # The two-channel digest whenever WhatsApp was asked for, even if this run
     # had to fall back, so the notice explaining why is shown.

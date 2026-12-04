@@ -273,13 +273,21 @@ def send_template(to: str, params: list[str], appointment_id: str, *,
     """
     if OVERRIDE_TO:
         to = OVERRIDE_TO
+    return post_template(build_payload(to, params, appointment_id, form_token),
+                         appointment_id, session=session)
+
+
+def post_template(payload: dict, ref: str, *, session=None) -> str:
+    """POST any template payload (reminder or review_ask's thank-you) and
+    return the wamid. Test mode is applied here too, at the point of send."""
+    if OVERRIDE_TO:
+        payload = {**payload, "to": OVERRIDE_TO}
     url = send_url()
     headers = {WA_AUTH_HEADER: f"{WA_AUTH_PREFIX}{WA_TOKEN}",
                "Content-Type": "application/json"}
     http = session or requests
     try:
-        resp = http.post(url, json=build_payload(to, params, appointment_id, form_token),
-                         headers=headers, timeout=15)
+        resp = http.post(url, json=payload, headers=headers, timeout=15)
     except requests.RequestException as e:
         raise WhatsAppSendError(f"network error: {e.__class__.__name__}") from e
     if not 200 <= resp.status_code < 300:
@@ -293,7 +301,8 @@ def send_template(to: str, params: list[str], appointment_id: str, *,
     msg_id = ((body.get("messages") or [{}])[0] or {}).get("id")
     if not msg_id:
         raise WhatsAppSendError(f"HTTP {resp.status_code}: no message id in response")
-    log.info("whatsapp reminder accepted (appointment %s)", appointment_id)
+    log.info("whatsapp template %s accepted (ref %s)",
+             (payload.get("template") or {}).get("name"), ref)
     return msg_id
 
 

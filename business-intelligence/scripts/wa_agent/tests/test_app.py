@@ -1700,3 +1700,67 @@ def test_backfill_counts_a_confirm_tap_already_sent(env, monkeypatch):
     _reminder(client, monkeypatch, backfill=True, sent_at=tap_ts - 60)
     assert calls == ["appt9"]
     assert app_mod.store.load(CUSTOMER).reminders[0]["confirmed_at"] > 0
+
+
+# --- post-visit thank-you (Google review ask): asked first, then into the chat ---
+
+def _review_ask(client, monkeypatch, phase="sent", **extra):
+    monkeypatch.setattr(config, "INTERNAL_TOKEN", "t")
+    body = {"phone": CUSTOMER, "phase": phase, "wamid": "wamid.rev1",
+            "text": "Hi Ann, thanks for coming in to see us at Goji.", **extra}
+    return client.post("/internal/review-ask", headers={"X-Internal-Token": "t"}, json=body)
+
+
+def test_review_ask_needs_the_token(env, monkeypatch):
+    client, _, _ = env
+    monkeypatch.setattr(config, "INTERNAL_TOKEN", "t")
+    assert client.post("/internal/review-ask",
+                       json={"phone": CUSTOMER, "phase": "check"}).status_code == 403
+
+
+def test_review_ask_check_allows_a_quiet_chat_and_chris_pause(env, monkeypatch):
+    client, _, _ = env
+    assert _review_ask(client, monkeypatch, "check").get_json() == {"ok": True, "reason": ""}
+    _pause("human_replied")
+    assert _review_ask(client, monkeypatch, "check").get_json()["ok"]
+
+
+def test_review_ask_check_refuses_a_deliberate_pause(env, monkeypatch):
+    client, _, _ = env
+    _pause("staff_paused")
+    r = _review_ask(client, monkeypatch, "check").get_json()
+    assert not r["ok"] and r["reason"] == "staff_paused"
+
+
+def test_review_ask_check_refuses_under_the_kill_switch(env, monkeypatch):
+    client, _, _ = env
+    monkeypatch.setattr(config, "KILL_SWITCH", True)
+    r = _review_ask(client, monkeypatch, "check").get_json()
+    assert not r["ok"] and r["reason"] == "kill_switch"
+
+
+def test_review_ask_check_changes_nothing(env, monkeypatch):
+    client, _, _ = env
+    _review_ask(client, monkeypatch, "check")
+    assert not any("Post-visit" in h["text"] for h in app_mod.store.load(CUSTOMER).history)
+
+
+def test_review_ask_sent_goes_into_the_chat_and_changes_nothing_else(env, monkeypatch):
+    client, rec, _ = env
+    _pause("human_replied")
+    r = _review_ask(client, monkeypatch).get_json()
+    assert r["ok"] and r["mode"] == PAUSED
+    state = app_mod.store.load(CUSTOMER)
+    assert state.mode == PAUSED                         # Chris keeps the chat
+    assert state.history[-1]["role"] == "agent"
+    assert "Post-visit thank-you" in state.history[-1]["text"]
+    assert app_mod.wa.sent == []                        # nothing is sent
+    assert any(e == "review_ask_sent" for e, _ in rec)
+
+
+def test_review_ask_sent_twice_keeps_one_line(env, monkeypatch):
+    client, _, _ = env
+    _review_ask(client, monkeypatch)
+    _review_ask(client, monkeypatch)
+    state = app_mod.store.load(CUSTOMER)
+    assert sum("Post-visit thank-you" in h["text"] for h in state.history) == 1
